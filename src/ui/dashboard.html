@@ -144,6 +144,7 @@ async function pollProgress(){
   html+=`<div class="muted" style="margin-top:8px;font-size:12px">标注头损失 ${loss} · 已耗时 ${((p.elapsed_ms||0)/1000).toFixed(1)}s · 活跃突触 ${p.active_synapses||'—'}</div>`;
   el.innerHTML=html;
   if(!p.running){ loadNetwork(); }
+  else{ renderTrain({live:true,samples_processed:p.samples,epochs:(p.epoch||0)+"/"+(p.epochs||0),head_train_steps:(p.head_step||0)+"/"+(p.head_total||0),head_loss:p.head_loss,elapsed_ms:Math.round(p.elapsed_ms||0),active_synapses:p.active_synapses}); }
 }
 async function loadNetwork(){
   let net=null;
@@ -176,12 +177,14 @@ function renderTrain(train){
     ["训练样本数",train.samples_processed],
     ["遍历轮数",train.epochs],
     ["标注头训练步数",train.head_train_steps],
+    ["标注头损失",train.head_loss!=null?train.head_loss:"—"],
     ["训练总耗时",train.elapsed_ms+" ms"],
-    ["平均每步",train.ms_per_step+" ms"],
-    ["训练后活跃突触",train.active_synapses],
-    ["慢权重占用",train.slow_memory_mb+" MB"],
+    ["活跃突触",train.active_synapses],
   ];
-  el.innerHTML='<table>'+rows.map(r=>`<tr><td class="muted" style="width:130px">${r[0]}</td><td>${r[1]}</td></tr>`).join("")+'</table>';
+  if(train.ms_per_step!=null)rows.push(["平均每步",train.ms_per_step+" ms"]);
+  if(train.slow_memory_mb!=null)rows.push(["慢权重占用",train.slow_memory_mb+" MB"]);
+  const badge=train.live?'<span class="tag ok">实时训练中</span>':'<span class="muted">最近一次训练</span>';
+  el.innerHTML='<div style="margin-bottom:6px">'+badge+'</div><table>'+rows.map(r=>`<tr><td class="muted" style="width:130px">${r[0]}</td><td>${r[1]}</td></tr>`).join("")+'</table>';
 }
 function renderSummary(){
   const s=DATA.summary;
