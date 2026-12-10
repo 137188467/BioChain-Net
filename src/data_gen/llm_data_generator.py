@@ -81,12 +81,15 @@ def pick_default_model(models: List[str]) -> str:
 
 
 def call_model(base_url: str, api_key: str, model: str, n: int,
-               temperature: float, timeout: int) -> str:
+               temperature: float, timeout: int, focus: str = "") -> str:
+    user = USER_TEMPLATE.format(n=n)
+    if focus:
+        user += "\n" + focus
     payload = {
         "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": USER_TEMPLATE.format(n=n)},
+            {"role": "user", "content": user},
         ],
         "temperature": temperature,
     }
@@ -154,7 +157,7 @@ def generate(args: argparse.Namespace) -> None:
                 break
             for attempt in range(args.retries):
                 try:
-                    content = call_model(base_url, api_key, model, need, args.temperature, args.timeout)
+                    content = call_model(base_url, api_key, model, need, args.temperature, args.timeout, args.focus)
                     samples = parse_samples(content)
                     added = 0
                     for s in samples:
@@ -203,6 +206,7 @@ def main() -> None:
     p.add_argument("--retry-delay", type=float, default=2.0)
     p.add_argument("--interval", type=float, default=1.0)
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--focus", type=str, default="", help="追加聚焦指令（如重点错别字/直辖市）")
     args = p.parse_args()
     if args.out is None:
         args.out = f"data/llm_gen/{args.split}.jsonl"
