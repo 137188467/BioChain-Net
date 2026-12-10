@@ -1,0 +1,166 @@
+"""Numerical Equivalence, Strict Causality, Lossless LoRA Merge, and Sleep Rollback Tests."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import torch
+
+from src.continual.replay_buffer import EpisodicReplayBuffer, ReplayRecord
+from src.continual.sleep_consolidator import RegressionMetrics, SleepConsolidator
+from src.hardware.device_manager import DeviceManager
+from src.model.biochain_v2 import BioChainV2Config, BioChainV2Model
+from src.model.delta_memory import ChunkwiseDeltaMemory
+from src.pipeline.evaluate import check_mask_fidelity
+
+
+def _reference_step_delta_rule(layer: ChunkwiseDeltaMemory, x: torch.Tensor) -> torch.Tensor:
+    """Exact sequential reference implementation of M_t = lam_t M_{t-1} + beta_t (v_t - M_{t-1} k_t) k_t^T."""
+    bsz, seq_len, _ = x.shape
+    q = torch.nn.functional.normalize(
+        layer.q_proj(x).view(bsz, seq_len, layer.n_heads, layer.head_dim).transpose(1, 2), p=2, dim=-1, eps=1e-6
+    ).float()
+    k = torch.nn.functional.normalize(
+        layer.k_proj(x).view(bsz, seq_len, layer.n_heads, layer.head_dim).transpose(1, 2), p=2, dim=-1, eps=1e-6
+    ).float()
+    v = layer.v_proj(x).view(bsz, seq_len, layer.n_heads, layer.head_dim).transpose(1, 2).float()
+    lam = torch.sigmoid(layer.forget_proj(x)).transpose(1, 2).unsqueeze(-1).float().clamp(min=1e-4, max=1.0)
+    beta = torch.sigmoid(layer.write_proj(x)).transpose(1, 2).unsqueeze(-1).float()
+
+    state = torch.zeros(bsz, layer.n_heads, layer.head_dim, layer.head_dim, dtype=torch.float32)
+    outputs: list[torch.Tensor] = []
+    for t in range(seq_len):
+        kt = k[:, :, t]
+        vt = v[:, :, t]
+        qt = q[:, :, t]
+        lt = lam[:, :, t].unsqueeze(-1)
+        bt = beta[:, :, t]
+        prev_v = torch.einsum("bhij,bhj->bhi", state, kt)
+        ut = bt * (vt - prev_v)
+        state = lt * state + torch.einsum("bhi,bhj->bhij", ut, kt)
+        ot = torch.einsum("bhij,bhj->bhi", state, qt)
+        outputs.append(ot)
+
+    out = torch.stack(outputs, dim=2).to(x.dtype)
+    out = layer.out_norm(out).transpose(1, 2).contiguous().view(bsz, seq_len, layer.d_model)
+    return layer.o_proj(out * torch.nn.functional.silu(layer.out_gate(x)))
+
+
+def test_chunkwise_delta_memory_exact_equivalence() -> None:
+    torch.manual_seed(7)
+    layer = ChunkwiseDeltaMemory(d_model=64, n_heads=4, chunk_size=8, plastic_rank=4).eval()
+    x = torch.randn(2, 20, 64)
+    with torch.no_grad():
+        fast_out = layer(x)
+        ref_out = _reference_step_delta_rule(layer, x)
+    assert torch.allclose(fast_out, ref_out, atol=1e-4, rtol=1e-4)
+
+
+def test_strict_byte_causality_no_future_leakage() -> None:
+    torch.manual_seed(11)
+    cfg = BioChainV2Config(
+        tier="causal_test",
+        d_model=64,
+        n_layers=3,
+        delta_layer_stride=3,
+        n_heads=4,
+        n_kv_heads=2,
+        ffn_hidden_dim=128,
+        delta_chunk_size=8,
+        patch_size=2,
+        plastic_lora_rank=4,
+    )
+    model = BioChainV2Model(cfg).eval()
+    seq_a = torch.randint(0, 256, (1, 18))
+    seq_b = seq_a.clone()
+    # Mutate future bytes from index 11 onward
+    seq_b[:, 11:] = (seq_b[:, 11:] + 13) % 256
+    with torch.no_grad():
+        logits_a = model(seq_a)
+        logits_b = model(seq_b)
+    # Logits at positions 0..10 must be strictly identical (zero future-byte leakage)
+    assert torch.allclose(logits_a[:, :11], logits_b[:, :11], atol=1e-5)
+
+
+def test_plastic_lora_lossless_merge() -> None:
+    torch.manual_seed(13)
+    cfg = BioChainV2Config(
+        tier="lora_merge",
+        d_model=64,
+        n_layers=3,
+        delta_layer_stride=3,
+        n_heads=4,
+        n_kv_heads=2,
+        ffn_hidden_dim=128,
+        delta_chunk_size=8,
+        plastic_lora_rank=4,
+    )
+    model = BioChainV2Model(cfg).eval()
+    x = torch.randint(0, 256, (2, 16))
+    with torch.no_grad():
+        before = model(x)
+        merged_count = model.merge_plastic_to_slow()
+        after = model(x)
+    assert merged_count > 0
+    assert torch.allclose(before, after, atol=1e-3)
+
+
+def test_sleep_regression_gate_auto_rollback(tmp_path: Path) -> None:
+    torch.manual_seed(19)
+    cfg = BioChainV2Config(
+        tier="rollback_test",
+        d_model=32,
+        n_layers=3,
+        delta_layer_stride=3,
+        n_heads=2,
+        n_kv_heads=2,
+        ffn_hidden_dim=64,
+        delta_chunk_size=8,
+        plastic_lora_rank=2,
+    )
+    model = BioChainV2Model(cfg)
+    dm = DeviceManager(priority=["cpu"], amp_dtype_name="float32")
+    buf = EpisodicReplayBuffer(tmp_path / "replay.jsonl")
+    buf.append(
+        ReplayRecord(
+            raw_text="张* 138****8000 深圳市南山区",
+            target_json={
+                "recipient_name": "张*",
+                "phone": "138****8000",
+                "province": "广东省",
+                "city": "深圳市",
+                "district": "南山区",
+                "street": "",
+                "detail_address": "",
+            },
+        )
+    )
+    snap = {k: v.clone() for k, v in model.state_dict().items()}
+    consolidator = SleepConsolidator(model, buf, dm, max_allowed_drop=0.005)
+    calls = {"n": 0}
+
+    def _simulated_degrading_eval(_m: BioChainV2Model) -> RegressionMetrics:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return RegressionMetrics(field_accuracy=0.96, exact_match=0.88, mask_fidelity=0.998)
+        return RegressionMetrics(field_accuracy=0.91, exact_match=0.80, mask_fidelity=0.998)
+
+    report = consolidator.consolidate(_simulated_degrading_eval, steps=2)
+    assert report.rolled_back is True
+    assert report.promoted is False
+    for k, v in model.state_dict().items():
+        assert torch.equal(v, snap[k])
+
+
+def test_mask_fidelity_anti_hallucination_checker() -> None:
+    target = {
+        "recipient_name": "张*",
+        "phone": "138****8000-1234",
+        "province": "广东省",
+        "city": "深圳市",
+        "district": "南山区",
+        "street": "",
+        "detail_address": "高新南一道****室",
+    }
+    hallucinated = {**target, "recipient_name": "张三"}
+    assert check_mask_fidelity(target, target) == (True, True)
+    assert check_mask_fidelity(target, hallucinated) == (True, False)

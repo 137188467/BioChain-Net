@@ -1,0 +1,105 @@
+"""BioChain-Net V2.0 pure end-to-end neural inference entrypoint.
+
+STRICT COMPLIANCE:
+- Zero regex, zero normalization, zero dictionary lookup, zero heuristic post-processing.
+- Raw UTF-8 bytes go directly into BioChainV2Model; the 7-field JSON values come 100%
+  from the neural decoder's own autoregressive output.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+import torch
+import yaml
+
+from src.hardware.device_manager import DeviceManager
+from src.model.biochain_v2 import BioChainV2Config, BioChainV2Model
+from src.model.byte_tokenizer import ByteTokenizer
+
+CANONICAL_KEYS: tuple[str, ...] = (
+    "recipient_name",
+    "phone",
+    "province",
+    "city",
+    "district",
+    "street",
+    "detail_address",
+)
+
+
+def load_model_from_config(
+    config_path: str | Path,
+    checkpoint_path: str | Path | None = None,
+    device_manager: DeviceManager | None = None,
+) -> tuple[BioChainV2Model, DeviceManager]:
+    with Path(config_path).open("r", encoding="utf-8") as fh:
+        raw_cfg = yaml.safe_load(fh)
+    cfg = BioChainV2Config.from_dict(raw_cfg["model"])
+    dm = device_manager or DeviceManager()
+    model = BioChainV2Model(cfg).to(dm.info.device)
+    if checkpoint_path is not None:
+        payload = torch.load(checkpoint_path, map_location=dm.info.device, weights_only=False)
+        model.load_verified_checkpoint(payload, strict=True)
+    model.eval()
+    return model, dm
+
+
+def infer_single(
+    model: BioChainV2Model,
+    raw_text: str,
+    device: torch.device,
+    task_name: str = "recipient_extraction",
+    enable_think: bool = False,
+    max_new_bytes: int = 256,
+) -> dict[str, Any]:
+    """Run 100% pure end-to-end neural extraction without any input or output rule rewrite."""
+    tokenizer = ByteTokenizer()
+    prompt_ids = tokenizer.build_prompt_ids(raw_text, task_name=task_name, enable_think=enable_think)
+    prompt_tensor = torch.tensor([prompt_ids], dtype=torch.long, device=device)
+
+    full_ids, conf_tensor = model.generate(prompt_tensor, max_new_bytes=max_new_bytes, temperature=0.0)
+    generated_ids = full_ids[0, len(prompt_ids) - 1 :].detach().cpu().tolist()
+    think_text, json_text = tokenizer.extract_json_payload(generated_ids)
+
+    parsed: dict[str, str] | None = None
+    json_valid = False
+    try:
+        candidate = json.loads(json_text)
+        if isinstance(candidate, dict):
+            parsed = {k: str(candidate.get(k, "")) for k in CANONICAL_KEYS}
+            json_valid = all(k in candidate for k in CANONICAL_KEYS)
+    except Exception:
+        parsed = None
+        json_valid = False
+
+    return {
+        "fields": parsed or {k: "" for k in CANONICAL_KEYS},
+        "raw_json": json_text,
+        "json_valid": json_valid,
+        "think_trace": think_text,
+        "thinking_mode": "slow_think" if enable_think else "fast_direct",
+        "confidence": round(float(conf_tensor[0].detach().cpu()), 4),
+        "arch_hash": model.arch_hash,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="BioChain-Net V2.0 Pure Neural Seq2JSON Inference")
+    parser.add_argument("--config", default="configs/model_v2_small.yaml")
+    parser.add_argument("--checkpoint", default=None)
+    parser.add_argument("--text", required=True)
+    parser.add_argument("--task", default="recipient_extraction")
+    parser.add_argument("--think", action="store_true")
+    args = parser.parse_args()
+
+    model, dm = load_model_from_config(args.config, args.checkpoint)
+    result = infer_single(model, args.text, dm.info.device, task_name=args.task, enable_think=args.think)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()

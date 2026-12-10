@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BioChain-Net 收件人识别仪表盘</title>
+  <meta name="description" content="BioChain-Net 类脑动态脉冲联想与中文快递收件人结构化提取网络可视化仪表盘及实时推理服务" />
+  <meta property="og:title" content="BioChain-Net 收件人识别仪表盘" />
+  <meta property="og:description" content="BioChain-Net V2.0 端到端纯神经架构研发验证工作台：M1–M5 里程碑、静态合规门禁、字节级架构显存预算与 7 字段契约沙盒" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif'],
+            sans: ['"DM Sans"', '"PingFang SC"', '"Microsoft YaHei"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#F8FAFC',
+            surface: '#FFFFFF',
+            rail: '#F1F5F9',
+            line: '#E2E8F0',
+            ink: '#0F172A',
+            muted: '#64748B',
+            brand: '#2563EB',
+            pass: '#16A34A',
+            warn: '#D97706',
+            fail: '#DC2626',
+          },
+        },
+      },
+    };
+  </script>
+  <style type="text/tailwindcss">
+    @layer base {
+      body {
+        @apply bg-canvas text-ink font-sans antialiased selection:bg-blue-100 selection:text-blue-900;
+      }
+      .tabular {
+        font-variant-numeric: tabular-nums;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+  <!-- Left Sidebar Navigation (248px) -->
+  <aside class="w-full lg:w-[248px] lg:min-h-screen bg-rail border-b lg:border-b-0 lg:border-r border-line shrink-0 flex flex-col">
+    <div class="h-14 px-5 flex items-center justify-between border-b border-line bg-surface">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-7 h-7 rounded bg-ink text-white flex items-center justify-center font-mono text-xs font-semibold shrink-0">
+          BC
+        </div>
+        <div class="min-w-0">
+          <div class="font-display font-bold text-sm tracking-tight text-ink truncate">BioChain-Net</div>
+          <div class="font-mono text-[11px] text-muted truncate">V2.0 纯神经工作台</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="p-3 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible" aria-label="主导航">
+      <button data-view="milestones" class="nav-btn flex items-center justify-between gap-2 px-3 py-2 rounded text-left text-[13px] font-medium whitespace-nowrap transition-colors">
+        <span class="flex items-center gap-2.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
+          <span>M1–M5 研发路线</span>
+        </span>
+        <span id="nav-m-state" class="font-mono text-[11px] text-muted tabular">M1</span>
+      </button>
+
+      <button data-view="compliance" class="nav-btn flex items-center justify-between gap-2 px-3 py-2 rounded text-left text-[13px] font-medium whitespace-nowrap transition-colors">
+        <span class="flex items-center gap-2.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
+          <span>合规红线门禁</span>
+        </span>
+        <span id="nav-c-state" class="font-mono text-[11px] tabular">--</span>
+      </button>
+
+      <button data-view="architecture" class="nav-btn flex items-center justify-between gap-2 px-3 py-2 rounded text-left text-[13px] font-medium whitespace-nowrap transition-colors">
+        <span class="flex items-center gap-2.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
+          <span>V2.0 网络与显存</span>
+        </span>
+        <span id="nav-a-state" class="font-mono text-[11px] text-muted tabular">264B</span>
+      </button>
+
+      <button data-view="sandbox" class="nav-btn flex items-center justify-between gap-2 px-3 py-2 rounded text-left text-[13px] font-medium whitespace-nowrap transition-colors">
+        <span class="flex items-center gap-2.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
+          <span>7 字段契约沙盒</span>
+        </span>
+        <span class="font-mono text-[11px] text-muted">Seq2JSON</span>
+      </button>
+
+      <button data-view="evaluation" class="nav-btn flex items-center justify-between gap-2 px-3 py-2 rounded text-left text-[13px] font-medium whitespace-nowrap transition-colors">
+        <span class="flex items-center gap-2.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
+          <span>数据治理与评测</span>
+        </span>
+        <span id="nav-e-state" class="font-mono text-[11px] text-muted tabular">--</span>
+      </button>
+    </nav>
+
+    <div class="hidden lg:block mt-auto p-4 border-t border-line bg-surface/60">
+      <div class="text-[11px] font-medium uppercase tracking-wider text-muted mb-2">目标实机基线</div>
+      <dl class="space-y-1.5 text-xs">
+        <div class="flex justify-between gap-2">
+          <dt class="text-muted">GPU</dt>
+          <dd class="font-mono text-ink text-right">Radeon 8060S</dd>
+        </div>
+        <div class="flex justify-between gap-2">
+          <dt class="text-muted">显存 / 软限</dt>
+          <dd class="font-mono text-ink tabular">16 GB / 12 GB</dd>
+        </div>
+        <div class="flex justify-between gap-2">
+          <dt class="text-muted">固定词表</dt>
+          <dd class="font-mono text-ink tabular">264 UTF-8 Bytes</dd>
+        </div>
+        <div class="flex justify-between gap-2">
+          <dt class="text-muted">架构指纹</dt>
+          <dd id="rail-arch-hash" class="font-mono text-ink tabular truncate max-w-[118px]">--</dd>
+        </div>
+      </dl>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <!-- Top Bar Contract: Left Breadcrumb + Right max 2 controls -->
+    <header class="h-14 px-6 bg-surface border-b border-line flex items-center justify-between gap-4 sticky top-0 z-20">
+      <div class="flex items-center gap-2 text-sm min-w-0">
+        <span class="text-muted font-medium hidden sm:inline">BioChain-Net V2.0</span>
+        <span class="text-slate-300 hidden sm:inline">/</span>
+        <h1 id="topbar-breadcrumb" class="font-display font-semibold text-ink truncate">M1–M5 研发路线</h1>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="inline-flex border border-line rounded bg-canvas p-0.5 text-xs font-mono shrink-0" role="group" aria-label="模型档位切换">
+          <button id="tier-small-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V2-Small · 45M</button>
+          <button id="tier-base-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V2-Base · 125M</button>
+        </div>
+        <button id="btn-rescan-top" type="button" class="px-3 py-1.5 rounded bg-brand hover:bg-blue-700 text-white text-xs font-medium whitespace-nowrap shrink-0 transition-colors">
+          运行合规扫描
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Viewport -->
+    <main class="flex-1 p-6 max-w-[1360px] w-full mx-auto space-y-6">
+      <!-- VIEW 1: M1-M5 Milestones -->
+      <section id="view-milestones" class="view-section space-y-6">
+        <!-- Summary Strip (Single Elevation, Divider Grid) -->
+        <div class="bg-surface border border-line rounded grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-line">
+          <div class="p-4">
+            <div class="text-xs text-muted">当前推进卡点</div>
+            <div id="kpi-current-stage" class="mt-1 font-display font-bold text-lg text-ink tabular">M1 待实机压测</div>
+            <div class="mt-1 text-xs text-muted">严格 M1→M5 串行准入</div>
+          </div>
+          <div class="p-4">
+            <div class="text-xs text-muted">自动化红线门禁</div>
+            <div id="kpi-compliance-summary" class="mt-1 font-display font-bold text-lg text-ink tabular">--</div>
+            <div id="kpi-compliance-sub" class="mt-1 text-xs text-muted">正在读取源码扫描结果</div>
+          </div>
+          <div class="p-4">
+            <div class="text-xs text-muted">当前选定档位参数</div>
+            <div id="kpi-tier-params" class="mt-1 font-mono font-semibold text-lg text-ink tabular">--</div>
+            <div id="kpi-tier-vram" class="mt-1 text-xs text-muted font-mono tabular">BF16 预估峰值 -- GB</div>
+          </div>
+          <div class="p-4">
+            <div class="text-xs text-muted">缺失省份统一口径</div>
+            <div class="mt-1 font-display font-bold text-lg text-ink">地理常识推理补全</div>
+            <div class="mt-1 text-xs text-muted">train / val / blind_test 一致</div>
+          </div>
+        </div>
+
+        <!-- Environment Boundary Note -->
+        <div class="bg-surface border border-line rounded px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div class="text-slate-700 leading-relaxed">
+            <span class="font-semibold text-ink">双轨执行说明：</span>
+            当前 AI Studio 云端容器负责源码静态红线审计、架构/显存核算与契约验证；完整 V2.0 纯神经 PyTorch 核心与合规测试已生成在仓库中，拉取至本机 <span class="font-mono text-ink">ASUS TX Air (Radeon 8060S · ROCm)</span> 即可按下方命令逐关推进 M1→M5。
+          </div>
+          <span class="font-mono text-[11px] text-muted whitespace-nowrap">唯一权威规范: biochain_net.md</span>
+        </div>
+
+        <!-- M1-M5 Serial Pipeline Table & Runbook -->
+        <div class="bg-surface border border-line rounded overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-line flex items-center justify-between gap-4">
+            <div>
+              <h2 class="font-display font-semibold text-sm text-ink">M1 → M5 串行研发里程碑与本机实机命令手册</h2>
+              <p class="text-xs text-muted mt-0.5">每关须全部客观验收项通过后方可解锁下一阶段；命令参数自动同步顶部选定的模型档位</p>
+            </div>
+            <span class="font-mono text-xs text-muted tabular">5 Stages</span>
+          </div>
+          <div id="milestones-list" class="divide-y divide-line">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: Compliance Gate Inspector -->
+      <section id="view-compliance" class="view-section hidden space-y-6">
+        <div class="bg-surface border border-line rounded p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="comp-overall-dot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+              <h2 id="comp-overall-title" class="font-display font-semibold text-base text-ink">自动化合规与防偏离门禁</h2>
+            </div>
+            <p class="text-xs text-muted mt-1">
+              实时静态审计本仓库 <span class="font-mono text-ink">src/model/</span>、<span class="font-mono text-ink">src/pipeline/infer.py</span>、<span class="font-mono text-ink">src/continual/</span> 与三划分数据哈希锁，对照 <span class="font-mono text-ink">CONSTRAINTS.md</span> 逐项验真。
+            </p>
+          </div>
+          <div class="text-right shrink-0">
+            <div id="comp-scanned-at" class="font-mono text-xs text-muted tabular">--</div>
+            <div id="comp-counts" class="font-mono text-xs text-ink mt-1 tabular">--</div>
+          </div>
+        </div>
+
+        <div class="bg-surface border border-line rounded overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-line bg-canvas text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  <th class="py-2.5 px-4 w-24">门禁状态</th>
+                  <th class="py-2.5 px-4">红线检查项</th>
+                  <th class="py-2.5 px-4 w-28">维度</th>
+                  <th class="py-2.5 px-4">实时审计摘要</th>
+                  <th class="py-2.5 px-4 text-right w-24">覆盖文件</th>
+                </tr>
+              </thead>
+              <tbody id="compliance-table-body" class="divide-y divide-line text-[13px]">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-surface border border-line rounded p-4">
+          <div class="text-xs font-semibold text-ink mb-2">已纳入静态红线保护的核心文件列表</div>
+          <div id="compliance-file-list" class="font-mono text-xs text-slate-600 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: Architecture & VRAM -->
+      <section id="view-architecture" class="view-section hidden space-y-6">
+        <div class="bg-surface border border-line rounded grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-line">
+          <div class="p-4">
+            <div class="text-xs text-muted">架构档位</div>
+            <div id="arch-tier-name" class="mt-1 font-mono font-semibold text-base text-ink">--</div>
+            <div id="arch-hash-full" class="mt-1 font-mono text-[11px] text-muted truncate" title="">--</div>
+          </div>
+          <div class="p-4">
+            <div class="text-xs text-muted">精确总参数量</div>
+            <div id="arch-total-params" class="mt-1 font-mono font-semibold text-base text-ink tabular">--</div>
+            <div id="arch-plastic-share" class="mt-1 text-xs text-muted tabular">Plastic LoRA 占比 --%</div>
+          </div>
+          <div class="p-4">
+            <div class="text-xs text-muted">快慢双权重拓扑</div>
+            <div id="arch-layer-split" class="mt-1 font-mono font-semibold text-base text-ink tabular">--</div>
+            <div id="arch-dims" class="mt-1 text-xs text-muted font-mono tabular">--</div>
+          </div>
+          <div class="p-4">
+            <div class="text-xs text-muted">BF16 训练预估峰值显存</div>
+            <div id="arch-vram-peak" class="mt-1 font-mono font-semibold text-base text-ink tabular">--</div>
+            <div id="arch-vram-headroom" class="mt-1 text-xs text-muted font-mono tabular">16GB 余量 -- GB</div>
+          </div>
+        </div>
+
+        <!-- Interleaved Layer Topology Visualizer -->
+        <div class="bg-surface border border-line rounded p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display font-semibold text-sm text-ink">固定端到端全链路可微拓扑（Byte → Patch → Interleaved Core → Byte）</h2>
+              <p class="text-xs text-muted mt-0.5">每 3 层嵌入 1 层 Chunkwise Parallel DeltaMem 可微快权重记忆层，全程零 .item() 与零自定义算子</p>
+            </div>
+            <div class="flex items-center gap-4 text-xs text-muted shrink-0">
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-slate-800"></span>GQA 慢权重 (新皮层)</span>
+              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-brand"></span>DeltaMem 快权重 (海马体)</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+            <div class="lg:col-span-2 border border-line rounded p-3 bg-canvas flex flex-col justify-between">
+              <div class="font-mono text-[11px] text-muted">INPUT STAGE</div>
+              <div class="my-2">
+                <div class="text-xs font-semibold text-ink">UTF-8 Byte Encoder</div>
+                <div class="text-[11px] text-muted mt-0.5">264 固定词表 · 零 OOV</div>
+                <div class="font-mono text-[11px] text-ink mt-1">Causal Conv + Patch/2</div>
+              </div>
+              <div class="font-mono text-[10px] text-muted">Raw Bytes [B, T]</div>
+            </div>
+
+            <div class="lg:col-span-8 border border-line rounded p-3 bg-canvas">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-mono text-[11px] text-muted">INTERLEAVED BACKBONE [B, T/2, D]</span>
+                <span id="arch-chunk-note" class="font-mono text-[11px] text-muted tabular">Delta Chunk = 32</span>
+              </div>
+              <div id="arch-layer-strip" class="grid grid-cols-6 sm:grid-cols-9 gap-1.5">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <div class="lg:col-span-2 border border-line rounded p-3 bg-canvas flex flex-col justify-between">
+              <div class="font-mono text-[11px] text-muted">OUTPUT STAGE</div>
+              <div class="my-2">
+                <div class="text-xs font-semibold text-ink">Causal Byte Decoder</div>
+                <div class="text-[11px] text-muted mt-0.5">零未来字节泄露</div>
+                <div class="font-mono text-[11px] text-ink mt-1">[&lt;THINK&gt;] + &lt;JSON&gt;</div>
+              </div>
+              <div class="font-mono text-[10px] text-muted">Logits [B, T, 264]</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Parameter & VRAM Breakdown Tables -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-surface border border-line rounded overflow-hidden">
+            <div class="px-4 py-3 border-b border-line text-xs font-semibold text-ink">参数构成明细</div>
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-line bg-canvas text-[11px] text-muted">
+                  <th class="py-2 px-4 font-medium">子模块</th>
+                  <th class="py-2 px-4 font-medium text-right">参数量</th>
+                  <th class="py-2 px-4 font-medium text-right">占比</th>
+                </tr>
+              </thead>
+              <tbody id="arch-param-table" class="divide-y divide-line">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-surface border border-line rounded p-4 space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-semibold text-ink">Radeon 8060S 16.0 GB UMA 显存预算（BF16 + 激活检查点）</div>
+              <span id="arch-vram-status" class="font-mono text-xs">--</span>
+            </div>
+            <div class="space-y-2">
+              <div class="h-3 w-full bg-slate-100 rounded overflow-hidden flex border border-line">
+                <div id="vram-bar-weights" class="bg-slate-800 h-full" title="BF16 权重"></div>
+                <div id="vram-bar-opt" class="bg-brand h-full" title="梯度与 AdamW 优化器状态"></div>
+                <div id="vram-bar-act" class="bg-sky-400 h-full" title="激活检查点与工作区"></div>
+              </div>
+              <div class="flex justify-between font-mono text-[11px] text-muted tabular">
+                <span>0 GB</span>
+                <span>12.0 GB 软上限</span>
+                <span>16.0 GB 总显存</span>
+              </div>
+            </div>
+            <dl id="arch-vram-details" class="grid grid-cols-2 gap-x-6 gap-y-2 text-xs pt-2 border-t border-line">
+              <!-- Populated dynamically -->
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: 7-Field Seq2JSON Contract Sandbox -->
+      <section id="view-sandbox" class="view-section hidden space-y-6">
+        <div class="bg-surface border border-line rounded p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display font-semibold text-sm text-ink">端到端 7 字段规范化契约与边界场景验证沙盒</h2>
+              <p class="text-xs text-muted mt-0.5">覆盖误写分隔符/Emoji 干扰电话、700 隐私号转分机、脱敏反幻觉（Mask Fidelity）、繁体错别字与否定改寄</p>
+            </div>
+            <span class="font-mono text-[11px] text-muted">零输入预处理 · UTF-8 直入</span>
+          </div>
+
+          <!-- Preset Selector Strip -->
+          <div id="sandbox-presets" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div class="space-y-2">
+            <label for="sandbox-input" class="block text-xs font-medium text-slate-700">原始杂乱输入文本（原样 UTF-8 字节送入）</label>
+            <textarea id="sandbox-input" rows="3" class="w-full rounded border border-line bg-canvas px-3 py-2.5 text-sm text-ink focus:outline-none focus:border-brand focus:bg-surface font-sans" placeholder="粘贴或选择上方典型高难场景样本..."></textarea>
+            <div class="flex items-center justify-between gap-3">
+              <div id="sandbox-challenges" class="text-xs text-muted truncate">触发验收维度：--</div>
+              <button id="btn-run-sandbox" type="button" class="px-4 py-1.5 rounded bg-ink hover:bg-slate-800 text-white text-xs font-medium whitespace-nowrap shrink-0 transition-colors">
+                分析字节流与契约
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sandbox Output Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Left: Byte & Patch Telemetry -->
+          <div class="lg:col-span-5 bg-surface border border-line rounded p-4 space-y-4">
+            <div class="flex items-center justify-between border-b border-line pb-2.5">
+              <span class="text-xs font-semibold text-ink">UTF-8 字节与局部 Patch 编码统计</span>
+              <span id="sb-think-mode" class="font-mono text-[11px] text-brand">--</span>
+            </div>
+            <dl class="grid grid-cols-2 gap-3 text-xs">
+              <div class="border border-line rounded p-2.5 bg-canvas">
+                <dt class="text-muted">原始字符 / UTF-8 字节</dt>
+                <dd id="sb-byte-len" class="mt-1 font-mono font-semibold text-sm text-ink tabular">--</dd>
+              </div>
+              <div class="border border-line rounded p-2.5 bg-canvas">
+                <dt class="text-muted">Patch/2 压缩步长 / Delta 块</dt>
+                <dd id="sb-patch-len" class="mt-1 font-mono font-semibold text-sm text-ink tabular">--</dd>
+              </div>
+            </dl>
+            <div>
+              <div class="text-[11px] font-medium text-muted mb-1.5">首 24 字节原始十六进制流（无清洗、零 OOV）</div>
+              <div id="sb-hex-preview" class="font-mono text-[11px] leading-relaxed bg-canvas border border-line rounded p-2.5 text-slate-700 break-all">--</div>
+            </div>
+            <div id="sb-think-box" class="hidden border border-line rounded p-3 bg-canvas">
+              <div class="font-mono text-[11px] font-semibold text-brand mb-1">&lt;THINK&gt; 慢思考内部推理摘要</div>
+              <div id="sb-think-text" class="text-xs text-slate-700 leading-relaxed"></div>
+            </div>
+            <div>
+              <div class="text-[11px] font-semibold text-ink mb-1.5">V2.0 验收核查要点</div>
+              <ul id="sb-notes" class="space-y-1 text-xs text-slate-600 list-disc list-inside"></ul>
+            </div>
+          </div>
+
+          <!-- Right: Canonical 7-Field JSON Output -->
+          <div class="lg:col-span-7 bg-surface border border-line rounded overflow-hidden flex flex-col">
+            <div class="px-4 py-3 border-b border-line flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-ink">标准简体 7 字段 JSON 输出契约</span>
+              <span id="sb-source-tag" class="font-mono text-[11px] text-muted">--</span>
+            </div>
+            <div class="overflow-x-auto flex-1">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-line bg-canvas text-[11px] text-muted">
+                    <th class="py-2 px-4 font-mono w-40">字段键名</th>
+                    <th class="py-2 px-4">规范简体输出值</th>
+                    <th class="py-2 px-4 text-right w-28">状态核查</th>
+                  </tr>
+                </thead>
+                <tbody id="sb-fields-table" class="divide-y divide-line">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+            <div class="p-3 border-t border-line bg-canvas">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-mono text-[11px] text-muted">原始 JSON 字节流</span>
+                <button id="btn-copy-json" type="button" class="text-[11px] font-medium text-brand hover:underline">复制 JSON</button>
+              </div>
+              <pre id="sb-raw-json" class="font-mono text-[11px] text-slate-800 whitespace-pre-wrap break-all">--</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: Data Governance & Evaluation Explorer -->
+      <section id="view-evaluation" class="view-section hidden space-y-6">
+        <!-- Split Governance Banner -->
+        <div id="eval-split-banner" class="bg-surface border border-line rounded p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Existing Baseline Evaluation Explorer -->
+        <div class="bg-surface border border-line rounded overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display font-semibold text-sm text-ink">本地评测样本探查（历史基线与字段对照）</h2>
+              <p id="eval-subtitle" class="text-xs text-muted mt-0.5">加载中...</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <input id="eval-search" type="search" placeholder="检索原文 / 姓名 / 手机号..." class="px-3 py-1.5 rounded border border-line bg-canvas text-xs text-ink focus:outline-none focus:border-brand focus:bg-surface w-52" />
+              <select id="eval-filter-status" class="px-2.5 py-1.5 rounded border border-line bg-canvas text-xs text-ink focus:outline-none focus:border-brand">
+                <option value="all">全部样本</option>
+                <option value="pass">整句全对</option>
+                <option value="fail">存在差异</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-line bg-canvas text-[11px] text-muted">
+                  <th class="py-2.5 px-4 w-12 font-mono">#</th>
+                  <th class="py-2.5 px-4 w-20">结果</th>
+                  <th class="py-2.5 px-4">原始输入文本</th>
+                  <th class="py-2.5 px-4 w-28">收件人</th>
+                  <th class="py-2.5 px-4 w-36 font-mono">电话</th>
+                  <th class="py-2.5 px-4 w-48">省 / 市 / 区 / 街道</th>
+                  <th class="py-2.5 px-4 text-right w-20 font-mono">字段分</th>
+                </tr>
+              </thead>
+              <tbody id="eval-table-body" class="divide-y divide-line">
+                <tr>
+                  <td colspan="7" class="py-8 text-center text-muted">正在加载本地评测样本...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-ink text-white text-xs font-medium px-3.5 py-2 rounded shadow-sm"></div>
+
+  <script>
+    const state = {
+      activeView: 'milestones',
+      tier: 'v2_small',
+      overview: null,
+      presets: [],
+      evalData: null,
+      lastSandboxJson: '{}',
+    };
+
+    const VIEW_TITLES = {
+      milestones: 'M1–M5 研发路线与实机手册',
+      compliance: '自动化合规与防偏离门禁',
+      architecture: 'V2.0 纯神经本体与显存预算',
+      sandbox: '7 字段规范化与边界场景沙盒',
+      evaluation: '数据治理与评测样本探查',
+    };
+
+    const FIELD_LABELS = {
+      recipient_name: '收件人姓名',
+      phone: '联系电话',
+      province: '省 / 直辖市 / 特区',
+      city: '地级市',
+      district: '区 / 县',
+      street: '乡级街道 / 镇',
+      detail_address: '详细路牌门牌',
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('已复制到剪贴板');
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('已复制到剪贴板');
+      }
+    }
+
+    function setActiveView(viewId) {
+      state.activeView = viewId;
+      document.getElementById('topbar-breadcrumb').textContent = VIEW_TITLES[viewId] || viewId;
+      document.querySelectorAll('.view-section').forEach((sec) => {
+        sec.classList.toggle('hidden', sec.id !== `view-${viewId}`);
+      });
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.view === viewId;
+        btn.classList.toggle('bg-surface', active);
+        btn.classList.toggle('text-brand', active);
+        btn.classList.toggle('border', active);
+        btn.classList.toggle('border-line', active);
+        btn.classList.toggle('text-slate-600', !active);
+        btn.classList.toggle('hover:bg-surface/70', !active);
+      });
+      if (viewId === 'evaluation' && !state.evalData) {
+        loadEvalData();
+      }
+    }
+
+    function setTier(tier) {
+      state.tier = tier;
+      const isSmall = tier === 'v2_small';
+      const btnSmall = document.getElementById('tier-small-btn');
+      const btnBase = document.getElementById('tier-base-btn');
+      btnSmall.className = `px-2.5 py-1 rounded whitespace-nowrap transition-colors ${isSmall ? 'bg-surface text-ink font-semibold border border-line' : 'text-muted hover:text-ink'}`;
+      btnBase.className = `px-2.5 py-1 rounded whitespace-nowrap transition-colors ${!isSmall ? 'bg-surface text-ink font-semibold border border-line' : 'text-muted hover:text-ink'}`;
+      if (state.overview) {
+        renderOverviewAndArchitecture();
+        renderMilestones();
+      }
+    }
+
+    function statusDotHtml(status) {
+      if (status === 'pass' || status === 'passed') {
+        return '<span class="inline-flex items-center gap-1.5 text-pass font-medium"><span class="w-1.5 h-1.5 rounded-full bg-pass"></span>通过</span>';
+      }
+      if (status === 'ready_for_gpu') {
+        return '<span class="inline-flex items-center gap-1.5 text-brand font-medium"><span class="w-1.5 h-1.5 rounded-full bg-brand"></span>待实机运行</span>';
+      }
+      if (status === 'warn') {
+        return '<span class="inline-flex items-center gap-1.5 text-warn font-medium"><span class="w-1.5 h-1.5 rounded-full bg-warn"></span>待初始化</span>';
+      }
+      if (status === 'locked') {
+        return '<span class="inline-flex items-center gap-1.5 text-muted font-medium"><span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>串行锁定</span>';
+      }
+      return '<span class="inline-flex items-center gap-1.5 text-fail font-medium"><span class="w-1.5 h-1.5 rounded-full bg-fail"></span>阻断</span>';
+    }
+
+    function renderOverviewAndArchitecture() {
+      const arch = state.overview.architectures[state.tier];
+      const comp = state.overview.compliance;
+      const spec = arch.spec;
+
+      document.getElementById('rail-arch-hash').textContent = arch.arch_hash.slice(0, 14);
+      document.getElementById('kpi-tier-params').textContent = `${arch.params.total_millions}M (${arch.params.total.toLocaleString()})`;
+      document.getElementById('kpi-tier-vram').textContent = `BF16 预估峰值 ${arch.vram_budget.estimated_peak_gb} GB / 12 GB 软限`;
+
+      const compText = comp.fail_count > 0 ? `${comp.fail_count} 项红线阻断` : `${comp.passed_count}/${comp.gates.length} 门禁通过`;
+      document.getElementById('kpi-compliance-summary').textContent = compText;
+      document.getElementById('kpi-compliance-summary').className = `mt-1 font-display font-bold text-lg tabular ${comp.fail_count > 0 ? 'text-fail' : 'text-pass'}`;
+      document.getElementById('kpi-compliance-sub').textContent = comp.warn_count > 0 ? `另有 ${comp.warn_count} 项待本机初始化` : '全部红线全绿通过';
+
+      const navC = document.getElementById('nav-c-state');
+      navC.textContent = `${comp.passed_count}/${comp.gates.length}`;
+      navC.className = `font-mono text-[11px] tabular ${comp.fail_count > 0 ? 'text-fail' : 'text-pass'}`;
+
+      // Architecture view
+      document.getElementById('arch-tier-name').textContent = `${spec.tier.toUpperCase()} (${arch.params.total_millions}M)`;
+      const hashEl = document.getElementById('arch-hash-full');
+      hashEl.textContent = `arch_hash: ${arch.arch_hash.slice(0, 20)}...`;
+      hashEl.title = arch.arch_hash;
+
+      document.getElementById('arch-total-params').textContent = arch.params.total.toLocaleString();
+      document.getElementById('arch-plastic-share').textContent = `Plastic LoRA 占比 ${arch.params.plastic_ratio_pct}% (rank=${spec.plastic_lora_rank})`;
+      document.getElementById('arch-layer-split').textContent = `${arch.slow_layers} GQA + ${arch.delta_layers} DeltaMem`;
+      document.getElementById('arch-dims').textContent = `D=${spec.d_model} · H=${spec.n_heads} · KV=${spec.n_kv_heads} · FFN=${spec.ffn_hidden_dim}`;
+      document.getElementById('arch-vram-peak').textContent = `${arch.vram_budget.estimated_peak_gb} GB`;
+      document.getElementById('arch-vram-headroom').textContent = `16.0 GB 余量 ${arch.vram_budget.headroom_gb} GB`;
+      document.getElementById('arch-chunk-note').textContent = `Patch=${spec.patch_size} · DeltaChunk=${spec.delta_chunk_size} · MaxBytes=${spec.max_byte_len}`;
+
+      // Layer strip
+      const strip = document.getElementById('arch-layer-strip');
+      strip.innerHTML = arch.layer_types
+        .map((kind, idx) => {
+          const isDelta = kind === 'delta_mem';
+          return `<div class="rounded border px-2 py-2 text-center font-mono ${isDelta ? 'bg-blue-50 border-brand text-brand font-semibold' : 'bg-surface border-line text-slate-700'}">
+            <div class="text-[10px] opacity-75">L${idx + 1}</div>
+            <div class="text-[11px] mt-0.5">${isDelta ? 'Delta' : 'GQA'}</div>
+          </div>`;
+        })
+        .join('');
+
+      // Param table
+      document.getElementById('arch-param-table').innerHTML = arch.params.breakdown
+        .map(
+          (row) => `<tr class="hover:bg-canvas/70">
+            <td class="py-2.5 px-4 text-ink">${escapeHtml(row.module)}</td>
+            <td class="py-2.5 px-4 text-right font-mono tabular text-ink">${row.params.toLocaleString()}</td>
+            <td class="py-2.5 px-4 text-right font-mono tabular text-muted">${row.share_pct}%</td>
+          </tr>`
+        )
+        .join('');
+
+      // VRAM bar
+      const vb = arch.vram_budget;
+      document.getElementById('vram-bar-weights').style.width = `${Math.min(100, (vb.bf16_weights_gb / 16) * 100)}%`;
+      document.getElementById('vram-bar-opt').style.width = `${Math.min(100, (vb.grads_and_optimizer_gb / 16) * 100)}%`;
+      document.getElementById('vram-bar-act').style.width = `${Math.min(100, ((vb.activations_ckpt_gb + 0.45) / 16) * 100)}%`;
+      const vStatus = document.getElementById('arch-vram-status');
+      vStatus.textContent = vb.within_soft_limit ? '安全（≤ 12 GB 软限）' : '接近上限（建议调小 Batch）';
+      vStatus.className = `font-mono text-xs ${vb.within_soft_limit ? 'text-pass' : 'text-warn'}`;
+
+      document.getElementById('arch-vram-details').innerHTML = `
+        <div class="flex justify-between"><dt class="text-muted">BF16 模型权重</dt><dd class="font-mono tabular text-ink">${vb.bf16_weights_gb} GB</dd></div>
+        <div class="flex justify-between"><dt class="text-muted">梯度 + AdamW 状态</dt><dd class="font-mono tabular text-ink">${vb.grads_and_optimizer_gb} GB</dd></div>
+        <div class="flex justify-between"><dt class="text-muted">激活检查点 (Batch=${spec.batch_size})</dt><dd class="font-mono tabular text-ink">${vb.activations_ckpt_gb} GB</dd></div>
+        <div class="flex justify-between"><dt class="text-muted">UMA 剩余安全余量</dt><dd class="font-mono tabular text-ink">${vb.headroom_gb} GB</dd></div>
+      `;
+    }
+
+    function renderMilestones() {
+      const cfgFile = state.tier === 'v2_base' ? 'configs/model_v2_base.yaml' : 'configs/model_v2_small.yaml';
+      const tierSuffix = state.tier === 'v2_base' ? 'v2_base' : 'v2_small';
+      const container = document.getElementById('milestones-list');
+
+      const activeMs = state.overview.milestones.find((m) => m.status === 'ready_for_gpu') || state.overview.milestones[0];
+      document.getElementById('kpi-current-stage').textContent = `${activeMs.id} · ${activeMs.status === 'passed' ? '全部通过' : '待实机验收'}`;
+      document.getElementById('nav-m-state').textContent = activeMs.id;
+
+      container.innerHTML = state.overview.milestones
+        .map((m) => {
+          const cmds = m.local_commands.map((c) =>
+            c.replace(/configs\/model_v2_(small|base)\.yaml/g, cfgFile).replace(/v2_(small|base)\.pt/g, `${tierSuffix}.pt`)
+          );
+          return `<div class="p-5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <span class="font-mono font-semibold text-xs px-2 py-0.5 rounded bg-canvas border border-line text-ink">${escapeHtml(m.id)}</span>
+                <h3 class="font-display font-semibold text-sm text-ink">${escapeHtml(m.title)}</h3>
+              </div>
+              <div class="flex items-center gap-4 text-xs">
+                <span class="text-muted">前置：${escapeHtml(m.prereq)}</span>
+                ${statusDotHtml(m.status)}
+              </div>
+            </div>
+
+            <div class="text-xs text-slate-600">${escapeHtml(m.gate_summary)}</div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+              <div class="lg:col-span-6 space-y-1.5">
+                <div class="text-[11px] font-semibold text-muted uppercase tracking-wider">客观验收条件</div>
+                <ul class="space-y-1 text-xs text-slate-700">
+                  ${m.criteria.map((item) => `<li class="flex items-start gap-2"><span class="text-slate-400 font-mono">-</span><span>${escapeHtml(item)}</span></li>`).join('')}
+                </ul>
+              </div>
+              <div class="lg:col-span-6 space-y-2">
+                <div class="text-[11px] font-semibold text-muted uppercase tracking-wider">本机 Radeon 8060S 执行命令</div>
+                ${cmds
+                  .map(
+                    (cmd) => `<div class="flex items-center justify-between gap-2 bg-canvas border border-line rounded px-3 py-2">
+                      <code class="font-mono text-[11px] text-ink break-all">${escapeHtml(cmd)}</code>
+                      <button type="button" data-copy="${escapeHtml(cmd)}" class="copy-cmd-btn text-[11px] font-medium text-brand hover:underline whitespace-nowrap shrink-0">复制</button>
+                    </div>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>`;
+        })
+        .join('');
+
+      container.querySelectorAll('.copy-cmd-btn').forEach((btn) => {
+        btn.addEventListener('click', () => copyText(btn.dataset.copy));
+      });
+    }
+
+    function renderCompliance(report) {
+      const dot = document.getElementById('comp-overall-dot');
+      const title = document.getElementById('comp-overall-title');
+      if (report.overall_status === 'fail') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-fail';
+        title.textContent = '红线阻断：检测到架构或规则违规';
+      } else if (report.overall_status === 'warn') {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-pass';
+        title.textContent = '核心代码红线全部通过（存在待初始化数据锁）';
+      } else {
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-pass';
+        title.textContent = '全部 V2.0 合规红线与数据防泄露锁全绿通过';
+      }
+      document.getElementById('comp-scanned-at').textContent = `扫描时间: ${new Date(report.scanned_at).toLocaleString('zh-CN')}`;
+      document.getElementById('comp-counts').textContent = `PASS ${report.passed_count} · WARN ${report.warn_count} · FAIL ${report.fail_count}`;
+
+      const catLabels = { architecture: '架构红线', performance: '硬件性能', continual: '持续学习', data: '数据治理' };
+      document.getElementById('compliance-table-body').innerHTML = report.gates
+        .map((g) => {
+          const violHtml = g.violations.length
+            ? `<div class="mt-2 space-y-1 font-mono text-[11px] text-fail">${g.violations
+                .map((v) => `<div>${escapeHtml(v.file)}:${v.line} — ${escapeHtml(v.detail)}</div>`)
+                .join('')}</div>`
+            : '';
+          return `<tr class="hover:bg-canvas/60">
+            <td class="py-3 px-4 align-top">${statusDotHtml(g.status)}</td>
+            <td class="py-3 px-4 align-top font-medium text-ink">${escapeHtml(g.title)}${violHtml}</td>
+            <td class="py-3 px-4 align-top text-xs text-muted">${catLabels[g.category] || g.category}</td>
+            <td class="py-3 px-4 align-top text-xs text-slate-600">${escapeHtml(g.summary)}</td>
+            <td class="py-3 px-4 align-top text-right font-mono text-xs tabular text-muted">${g.scanned_files}</td>
+          </tr>`;
+        })
+        .join('');
+
+      document.getElementById('compliance-file-list').innerHTML = report.scanned_model_files
+        .map((f) => `<div class="px-2.5 py-1.5 rounded bg-canvas border border-line truncate">${escapeHtml(f)}</div>`)
+        .join('');
+    }
+
+    function renderPresets() {
+      const container = document.getElementById('sandbox-presets');
+      container.innerHTML = state.presets
+        .map(
+          (p) => `<button type="button" data-preset="${escapeHtml(p.id)}" class="preset-btn text-left p-3 rounded border border-line bg-canvas hover:bg-surface hover:border-brand transition-colors">
+            <div class="text-xs font-semibold text-ink">${escapeHtml(p.label)}</div>
+            <div class="text-[11px] text-muted mt-0.5 font-mono">${escapeHtml(p.bucket)}</div>
+          </button>`
+        )
+        .join('');
+
+      container.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const found = state.presets.find((x) => x.id === btn.dataset.preset);
+          if (!found) return;
+          document.getElementById('sandbox-input').value = found.raw_text;
+          runSandbox(found.raw_text);
+        });
+      });
+    }
+
+    async function runSandbox(text) {
+      const raw = typeof text === 'string' ? text : document.getElementById('sandbox-input').value;
+      const res = await fetch('/api/v2/sandbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: raw, tier: state.tier }),
+      });
+      const data = await res.json();
+
+      const bt = data.byte_telemetry;
+      document.getElementById('sandbox-challenges').textContent = `触发验收维度：${data.detected_challenges.join(' / ')}`;
+      document.getElementById('sb-byte-len').textContent = `${bt.char_count} 字符 / ${bt.raw_utf8_bytes} B`;
+      document.getElementById('sb-patch-len').textContent = `${bt.compressed_patches} Patches / ${bt.delta_chunks} Chunks`;
+      document.getElementById('sb-hex-preview').textContent = bt.byte_preview_hex.length
+        ? bt.byte_preview_hex.join(' ') + (bt.raw_utf8_bytes > 24 ? ' ...' : '')
+        : '(空输入)';
+
+      const preview = data.reference_preview;
+      const modeLabel = preview.thinking_mode === 'slow_think' ? '慢思考 (<THINK> + <JSON>)' : '快思考 (直接 <JSON>)';
+      document.getElementById('sb-think-mode').textContent = modeLabel;
+
+      const thinkBox = document.getElementById('sb-think-box');
+      if (preview.think_trace) {
+        thinkBox.classList.remove('hidden');
+        document.getElementById('sb-think-text').textContent = preview.think_trace;
+      } else {
+        thinkBox.classList.add('hidden');
+      }
+
+      document.getElementById('sb-source-tag').textContent =
+        preview.source === 'v2_canonical_contract' ? 'V2.0 标准简体契约目标' : '旧版参考基线（待本机 V2 权重接管）';
+
+      document.getElementById('sb-notes').innerHTML = (preview.notes || [])
+        .map((n) => `<li>${escapeHtml(n)}</li>`)
+        .join('');
+
+      const fields = preview.fields || {};
+      const keys = Object.keys(FIELD_LABELS);
+      const canonicalObj = {};
+      document.getElementById('sb-fields-table').innerHTML = keys
+        .map((k) => {
+          const val = fields[k] ?? '';
+          canonicalObj[k] = val;
+          let badge = '<span class="text-muted font-mono">空值</span>';
+          if (val.includes('*')) {
+            badge = '<span class="text-warn font-mono">脱敏保真</span>';
+          } else if (k === 'phone' && val.includes('-')) {
+            badge = '<span class="text-brand font-mono">分机/固话边界</span>';
+          } else if (val) {
+            badge = '<span class="text-pass font-mono">规范简体</span>';
+          }
+          return `<tr class="hover:bg-canvas/70">
+            <td class="py-2.5 px-4 font-mono text-slate-600">${escapeHtml(k)}</td>
+            <td class="py-2.5 px-4 font-mono text-ink font-medium">${val ? escapeHtml(val) : '<span class="text-slate-300">""</span>'}</td>
+            <td class="py-2.5 px-4 text-right">${badge}</td>
+          </tr>`;
+        })
+        .join('');
+
+      state.lastSandboxJson = JSON.stringify(canonicalObj, null, 2);
+      document.getElementById('sb-raw-json').textContent = state.lastSandboxJson;
+    }
+
+    function renderSplitBanner() {
+      const banner = document.getElementById('eval-split-banner');
+      const manifest = state.overview?.split_manifest;
+      if (manifest) {
+        banner.innerHTML = `
+          <div>
+            <div class="text-xs font-semibold text-ink">V2.0 严格三划分与盲测防泄露锁已生效</div>
+            <div class="font-mono text-xs text-muted mt-1 tabular">
+              train=${manifest.counts.train} · val=${manifest.counts.val} · blind_test=${manifest.counts.blind_test} · leaks=${manifest.train_blind_leaks}
+            </div>
+          </div>
+          <div class="font-mono text-[11px] text-pass">blind_test SHA-256: ${escapeHtml(manifest.sha256.blind_test.slice(0, 18))}...</div>
+        `;
+      } else {
+        const initCmd = 'python -m src.data.prepare_splits --sources data/llm_gen/train_street.jsonl data/llm_gen/test_street.jsonl --out-dir data/recipient_v2';
+        banner.innerHTML = `
+          <div>
+            <div class="text-xs font-semibold text-ink">V2.0 冻结盲测集（data/recipient_v2/blind_test.jsonl）尚未初始化</div>
+            <div class="text-xs text-muted mt-1">进入 M3 训练前，请先在本机生成统一口径（缺失省份推理补全 + 标准简体 7 字段）的三划分并锁定 SHA-256。</div>
+          </div>
+          <button id="btn-copy-split-cmd" type="button" class="px-3 py-1.5 rounded border border-line bg-canvas hover:bg-surface text-xs font-medium text-brand whitespace-nowrap shrink-0">
+            复制初始化命令
+          </button>
+        `;
+        document.getElementById('btn-copy-split-cmd').addEventListener('click', () => copyText(initCmd));
+      }
+    }
+
+    async function loadEvalData() {
+      try {
+        const res = await fetch('/results.json');
+        state.evalData = await res.json();
+        const rows = state.evalData.results || [];
+        const total = rows.length;
+        const fieldAcc = ((state.evalData.summary?.field_accuracy || 0) * 100).toFixed(2);
+        const exactAcc = ((state.evalData.summary?.exact_sample_rate || 0) * 100).toFixed(2);
+        document.getElementById('nav-e-state').textContent = `${total}条`;
+        document.getElementById('eval-subtitle').textContent = `当前加载 ${total} 条本地测试集参考样本（旧基线字段准确率 ${fieldAcc}% · 整句 ${exactAcc}%，M3 完成后自动切换 V2 盲测报告）`;
+        renderEvalTable();
+      } catch {
+        document.getElementById('eval-table-body').innerHTML =
+          '<tr><td colspan="7" class="py-8 text-center text-muted">未能加载本地测试集数据</td></tr>';
+      }
+    }
+
+    function renderEvalTable() {
+      if (!state.evalData) return;
+      const q = (document.getElementById('eval-search').value || '').trim().toLowerCase();
+      const filterStatus = document.getElementById('eval-filter-status').value;
+      const rows = (state.evalData.results || []).filter((s) => {
+        const passed = Boolean(s.exact);
+        if (filterStatus === 'pass' && !passed) return false;
+        if (filterStatus === 'fail' && passed) return false;
+        if (!q) return true;
+        const hay = `${s.text || ''} ${s.pred?.recipient_name || ''} ${s.pred?.phone || ''} ${s.gold?.recipient_name || ''} ${s.region || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      const tbody = document.getElementById('eval-table-body');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-muted">当前筛选条件下没有匹配的样本</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows
+        .slice(0, 80)
+        .map((s, idx) => {
+          const p = s.pred || {};
+          const okMap = s.ok || {};
+          const region = [p.province, p.city, p.district, p.street].filter(Boolean).join(' / ');
+          const total = Object.keys(okMap).length || 7;
+          const hits = Object.values(okMap).filter(Boolean).length;
+          return `<tr class="hover:bg-canvas/70 h-10">
+            <td class="py-2 px-4 font-mono text-muted tabular">${idx + 1}</td>
+            <td class="py-2 px-4">${s.exact ? statusDotHtml('pass') : statusDotHtml('warn')}</td>
+            <td class="py-2 px-4 text-ink max-w-md truncate" title="${escapeHtml(s.text)}">${escapeHtml(s.text)}</td>
+            <td class="py-2 px-4 text-ink">${escapeHtml(p.recipient_name || '')}</td>
+            <td class="py-2 px-4 font-mono tabular text-ink">${escapeHtml(p.phone || '')}</td>
+            <td class="py-2 px-4 text-slate-600 truncate max-w-[200px]" title="${escapeHtml(region)}">${escapeHtml(region || '—')}</td>
+            <td class="py-2 px-4 text-right font-mono tabular ${hits === total ? 'text-pass' : 'text-warn'}">${hits}/${total}</td>
+          </tr>`;
+        })
+        .join('');
+    }
+
+    async function rescanCompliance() {
+      const tbody = document.getElementById('compliance-table-body');
+      tbody.innerHTML = Array.from({ length: 5 })
+        .map(
+          () => `<tr>
+            <td class="py-3 px-4"><div class="h-3.5 w-14 bg-slate-200 rounded animate-pulse"></div></td>
+            <td class="py-3 px-4"><div class="h-3.5 w-48 bg-slate-200 rounded animate-pulse"></div></td>
+            <td class="py-3 px-4"><div class="h-3.5 w-16 bg-slate-200 rounded animate-pulse"></div></td>
+            <td class="py-3 px-4"><div class="h-3.5 w-64 bg-slate-200 rounded animate-pulse"></div></td>
+            <td class="py-3 px-4 text-right"><div class="h-3.5 w-8 ml-auto bg-slate-200 rounded animate-pulse"></div></td>
+          </tr>`
+        )
+        .join('');
+      const res = await fetch('/api/v2/compliance');
+      const report = await res.json();
+      if (state.overview) {
+        state.overview.compliance = report;
+        renderOverviewAndArchitecture();
+      }
+      renderCompliance(report);
+      showToast(`合规扫描完成：${report.passed_count}/${report.gates.length} 项通过`);
+    }
+
+    async function bootstrap() {
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setActiveView(btn.dataset.view));
+      });
+      document.getElementById('tier-small-btn').addEventListener('click', () => setTier('v2_small'));
+      document.getElementById('tier-base-btn').addEventListener('click', () => setTier('v2_base'));
+      document.getElementById('btn-rescan-top').addEventListener('click', () => {
+        setActiveView('compliance');
+        rescanCompliance();
+      });
+      document.getElementById('btn-run-sandbox').addEventListener('click', () => runSandbox());
+      document.getElementById('btn-copy-json').addEventListener('click', () => copyText(state.lastSandboxJson));
+      document.getElementById('eval-search').addEventListener('input', renderEvalTable);
+      document.getElementById('eval-filter-status').addEventListener('change', renderEvalTable);
+
+      setActiveView('milestones');
+      setTier('v2_small');
+
+      const [overviewRes, presetsRes] = await Promise.all([fetch('/api/v2/overview'), fetch('/api/v2/presets')]);
+      state.overview = await overviewRes.json();
+      const presetsPayload = await presetsRes.json();
+      state.presets = presetsPayload.presets || [];
+
+      renderOverviewAndArchitecture();
+      renderMilestones();
+      renderCompliance(state.overview.compliance);
+      renderPresets();
+      renderSplitBanner();
+
+      if (state.presets.length > 0) {
+        document.getElementById('sandbox-input').value = state.presets[1].raw_text;
+        runSandbox(state.presets[1].raw_text);
+      }
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "biochain-net",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BioChain-Net 类脑动态脉冲联想与结构化提取网络可视化仪表盘与推理服务",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "start": "node server.ts",
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

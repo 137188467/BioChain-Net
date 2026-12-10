@@ -1,0 +1,28 @@
+# BioChain-Net V2-Base (~125M) 主力验收架构配置
+# 用途：完整语言理解、复杂错别字纠错、全形态电话/脱敏保真与多任务主力验收模型
+
+model:
+  tier: v2_base
+  vocab_size: 264           # 固定 256 UTF-8 字节 + 8 控制符（永不扩容，零 OOV）
+  patch_size: 2             # 局部字节聚合步长（2 字节 -> 1 语义 Patch）
+  d_model: 768
+  n_layers: 18              # 12 层 GQA 慢权重 + 6 层 Chunkwise DeltaMem 快权重（每 3 层嵌入 1 层快权重）
+  delta_layer_stride: 3     # 层索引 2, 5, 8, 11, 14, 17 为可微快权重记忆层
+  n_heads: 12
+  n_kv_heads: 4             # 分组查询注意力 (GQA)
+  ffn_hidden_dim: 2048      # SwiGLU 隐藏维（64 对齐）
+  delta_chunk_size: 32      # 分块并行 Delta Rule 块大小
+  max_byte_len: 1024        # 支持最长 1024 UTF-8 字节序列
+  rope_theta: 10000.0
+  dropout: 0.0
+  plastic_lora_rank: 16     # 清醒期低秩可塑性旁路秩
+  plastic_lora_alpha: 32.0
+
+training:
+  batch_size: 16
+  grad_accum_steps: 4
+  learning_rate: 2.0e-4
+  weight_decay: 0.1
+  warmup_steps: 1000
+  kl_anchor_weight: 0.5
+  regression_max_drop: 0.005

@@ -1,0 +1,7 @@
+# BioChain-Net V2.0 本地 Python 训练与合规测试依赖
+# 注意：PyTorch 请按实机加速卡安装对应版本：
+#   - AMD ROCm (Radeon 8060S / gfx1151): 使用本机已验证的 torch==2.15.0+rocm10.2.0
+#   - 华为昇腾 NPU: 安装匹配 CANN 版本的 torch + torch_npu
+#   - 纯 CPU 调试: pip install torch
+pyyaml>=6.0.1
+pytest>=8.0.0

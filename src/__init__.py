@@ -1,3 +1,1 @@
-"""BioChain-Net: 类脑动态脉冲联想与结构化提取网络."""
-
-__version__ = "0.1.0"
+"""BioChain-Net V2.0 pure end-to-end differentiable neural package."""

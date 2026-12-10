@@ -1,0 +1,28 @@
+# BioChain-Net V2-Small (~45M) 研发验证架构配置
+# 用途：快速闭环验证 M1 (全链路梯度 + GPU >= 5x CPU 加速) 与 M2 (从零中文自监督与去噪筑基)
+
+model:
+  tier: v2_small
+  vocab_size: 264           # 固定 256 UTF-8 字节 + 8 控制符（永不扩容，零 OOV）
+  patch_size: 2             # 局部字节聚合步长（2 字节 -> 1 语义 Patch）
+  d_model: 512
+  n_layers: 12              # 8 层 GQA 慢权重 + 4 层 Chunkwise DeltaMem 快权重（每 3 层嵌入 1 层快权重）
+  delta_layer_stride: 3     # 层索引 2, 5, 8, 11 为可微快权重记忆层
+  n_heads: 8
+  n_kv_heads: 2             # 分组查询注意力 (GQA)
+  ffn_hidden_dim: 1408      # SwiGLU 隐藏维 (~2.75 * d_model, 64 对齐)
+  delta_chunk_size: 32      # 分块并行 Delta Rule 块大小
+  max_byte_len: 1024        # 支持最长 1024 UTF-8 字节序列（约 340 个汉字 + JSON）
+  rope_theta: 10000.0
+  dropout: 0.0
+  plastic_lora_rank: 16     # 清醒期低秩可塑性旁路秩（< 2% 总参数）
+  plastic_lora_alpha: 32.0
+
+training:
+  batch_size: 32
+  grad_accum_steps: 2
+  learning_rate: 3.0e-4
+  weight_decay: 0.1
+  warmup_steps: 500
+  kl_anchor_weight: 0.5
+  regression_max_drop: 0.005
