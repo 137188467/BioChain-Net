@@ -45,11 +45,18 @@
 本批侧重：乡级街道名含长生僻名(如吾斯塘博依街道/某某镇/乡)，或地址为港澳特别行政区(堂区/街道命名特殊)。street 与 detail_address 边界遵守 System 约定。
 ```
 
+第二轮聚焦 C（**港澳台行政映射 + 地址截断token + 裸姓名 + 连续电话**，当前最大缺口）：
+```
+本批聚焦四类约各四分之一：(1)港澳台：province=香港特别行政区/澳门特别行政区/台湾省，city=香港岛/九龙/氹仔/台北市/高雄市等，district=中西区/花地玛堂区/信义区/左营区等真实堂区/区；(2)地址含生僻token：SOHO/写字楼/园区/巷/弄/里/英文大厦名/邮编，detail_address 须完整不截断；(3)裸姓名开头（无"收件人"标签，姓名直接在句首）；(4)电话为连续数字：大陆11位1开头、港8位、澳8位、台10位09开头，不带横杠/空格/+852/+853前缀。其余字段与噪声要求不变。
+```
+> 注：带横杠/空格/+852/+853 的电话格式属后续「口径增强」，本轮**不生成**（当前抽取式 raw 输出与 BIO 连续段对带分隔符电话支持不足）。
+
 ## 三、输出文件与路径（格式规范）
 
 | 用途 | 路径 | 说明 |
 | :--- | :--- | :--- |
 | **训练增广（本任务输出）** | `data/llm_gen/train_focus_b.jsonl` | **新文件**。建议 200–400 条，typo 与直辖市约各半 |
+| **第二轮聚焦训练（C 轮输出）** | `data/llm_gen/train_focus_c.jsonl` | **新文件**。200–400 条，港澳台/截断token/裸姓名/连续电话约各四分之一 |
 | 已有部分聚焦样本 | `data/llm_gen/train_focus.jsonl` | 主会话已生成 104 条，**勿覆盖**，可一并合并 |
 | 基础训练集 | `data/llm_gen/train_street.jsonl` | 351 条（7 字段含街道），合并时用 |
 | **评测集（不变）** | `data/llm_gen/test_street.jsonl` | 149 条，**只读，勿改勿增** |
@@ -92,7 +99,7 @@ set PYTHONUTF8=1
 
 ```bash
 # 合并增广训练集（另存，不覆盖）
-.venv\Scripts\python -c "import json;rows=[json.loads(l) for p in ['data/llm_gen/train_street.jsonl','data/llm_gen/train_focus.jsonl','data/llm_gen/train_focus_b.jsonl'] for l in open(p,encoding='utf-8') if l.strip()];open('data/llm_gen/train_aug.jsonl','w',encoding='utf-8').writelines(json.dumps(r,ensure_ascii=False)+'\n' for r in rows)"
+.venv\Scripts\python -c "import json;rows=[json.loads(l) for p in ['data/llm_gen/train_street.jsonl','data/llm_gen/train_focus.jsonl','data/llm_gen/train_focus_b.jsonl','data/llm_gen/train_focus_c.jsonl'] for l in open(p,encoding='utf-8') if l.strip()];open('data/llm_gen/train_aug.jsonl','w',encoding='utf-8').writelines(json.dumps(r,ensure_ascii=False)+'\n' for r in rows)"
 # 重训 + 在不变 test_street 上对比基线 w6(85.7/51.7)
 .venv\Scripts\python -m src.pipeline.train_neural --train data/llm_gen/train_aug.jsonl --test data/llm_gen/test_street.jsonl --epochs 6 --backend cpu --seed 42 --ckpt checkpoints/biochain_aug.pt --out data/eval_10k/results_aug.json
 ```
