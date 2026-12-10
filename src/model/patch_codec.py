@@ -28,11 +28,34 @@ class CausalByteConv1d(nn.Module):
         self.pointwise = nn.Linear(d_model, d_model, bias=False)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # x: [B, T, D] -> transpose to [B, D, T], left-pad (k - 1) for strict causality
-        h = x.transpose(1, 2)
-        h = F.pad(h, (self.kernel_size - 1, 0))
-        h = self.depthwise(h).transpose(1, 2)
-        return self.pointwise(F.silu(h))
+        # Exact algebraic depthwise causal conv1d over [B, T, D] using standard elementwise ops
+        # (avoids MIOpen dynamic-length kernel recompilation while preserving exact weights & math).
+        seq_len = x.shape[1]
+        w = self.depthwise.weight.squeeze(1)  # [D, K]
+        h = F.pad(x, (0, 0, self.kernel_size - 1, 0))  # [B, T + K - 1, D]
+        out = h[:, 0:seq_len, :] * w[:, 0]
+        for k in range(1, self.kernel_size):
+            out = out + h[:, k : k + seq_len, :] * w[:, k]
+        return self.pointwise(F.silu(out))
+
+    def forward_with_cache(
+        self,
+        x: torch.Tensor,
+        conv_state: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Exact causal depthwise conv1d with (kernel_size - 1) sliding window state."""
+        seq_len = x.shape[1]
+        pad_k = self.kernel_size - 1
+        w = self.depthwise.weight.squeeze(1)  # [D, K]
+        if conv_state is None:
+            h = F.pad(x, (0, 0, pad_k, 0))
+        else:
+            h = torch.cat([conv_state, x], dim=1)
+        out = h[:, 0:seq_len, :] * w[:, 0]
+        for k in range(1, self.kernel_size):
+            out = out + h[:, k : k + seq_len, :] * w[:, k]
+        new_state = h[:, -pad_k:, :].contiguous()
+        return self.pointwise(F.silu(out)), new_state
 
 
 class LocalPatchEncoder(nn.Module):

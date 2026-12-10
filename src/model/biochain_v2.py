@@ -251,6 +251,156 @@ class BioChainV2Model(nn.Module):
         confidence = torch.exp(mean_lp).clamp(min=0.0, max=1.0)
         return seq, confidence
 
+    @torch.no_grad()
+    def generate_ragged_batch(
+        self,
+        prompt_tensor: torch.Tensor,
+        prompt_lengths: torch.Tensor,
+        min_prompt_len: int,
+        max_new_bytes: int = 256,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Exact causal batched greedy generation for variable-length prompts starting at index 0."""
+        self.eval()
+        bsz, max_prompt_len = prompt_tensor.shape
+        device = prompt_tensor.device
+        total_cap = max_prompt_len + max_new_bytes
+        seq = torch.full((bsz, total_cap), PAD_ID, dtype=torch.long, device=device)
+        seq[:, :max_prompt_len] = prompt_tensor
+
+        finished = torch.zeros(bsz, dtype=torch.bool, device=device)
+        logprob_sum = torch.zeros(bsz, dtype=torch.float32, device=device)
+        gen_steps = torch.zeros(bsz, dtype=torch.float32, device=device)
+
+        cur_end = max(1, min_prompt_len)
+        for pos in range(cur_end, total_cap):
+            logits = self.forward(seq[:, :pos])[:, -1, :]
+            log_probs = F.log_softmax(logits.float(), dim=-1)
+            next_tok = torch.argmax(log_probs, dim=-1)
+            tok_lp = log_probs.gather(-1, next_tok.unsqueeze(-1)).squeeze(-1)
+
+            in_gen = pos >= prompt_lengths
+            active = in_gen & (~finished)
+            logprob_sum = logprob_sum + torch.where(active, tok_lp, torch.zeros_like(tok_lp))
+            gen_steps = gen_steps + active.float()
+
+            written = torch.where(
+                in_gen,
+                torch.where(finished, torch.full_like(next_tok, PAD_ID), next_tok),
+                seq[:, pos],
+            )
+            seq[:, pos] = written
+            finished = finished | (in_gen & (next_tok == EOS_ID))
+            if torch.all(finished):
+                seq = seq[:, : pos + 1]
+                break
+
+        mean_lp = logprob_sum / gen_steps.clamp(min=1.0)
+        confidence = torch.exp(mean_lp).clamp(min=0.0, max=1.0)
+        return seq, confidence
+
+    @torch.no_grad()
+    def generate_cached(
+        self,
+        prompt_tensor: torch.Tensor,
+        prompt_lengths: torch.Tensor,
+        min_prompt_len: int,
+        max_new_bytes: int = 256,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Exact O(T) incremental cached greedy decoding (KV-Cache + DeltaMem M_t + Conv1d buffer)."""
+        self.eval()
+        bsz, max_prompt_len = prompt_tensor.shape
+        device = prompt_tensor.device
+        d = self.config.d_model
+        p = self.config.patch_size
+        total_cap = max_prompt_len + max_new_bytes
+        seq = torch.full((bsz, total_cap), PAD_ID, dtype=torch.long, device=device)
+        seq[:, :max_prompt_len] = prompt_tensor
+
+        t0 = max(1, min_prompt_len)
+        prefix = seq[:, :t0]
+
+        # 1. Prefill local byte encoder
+        byte_emb = self.patch_encoder.byte_embedding(prefix)
+        conv_out, enc_conv_state = self.patch_encoder.local_conv.forward_with_cache(byte_emb, None)
+        byte_hidden = self.patch_encoder.local_norm(byte_emb + conv_out)
+
+        n_complete = t0 // p
+        pending_bytes = byte_hidden[:, n_complete * p :, :]
+        block_caches: list[Any] = [None] * len(self.blocks)
+
+        if n_complete > 0:
+            grouped = byte_hidden[:, : n_complete * p, :].reshape(bsz, n_complete, p * d)
+            h = self.patch_encoder.patch_norm(self.patch_encoder.patch_proj(grouped))
+            for bi, block in enumerate(self.blocks):
+                h, block_caches[bi] = block.forward_with_cache(h, block_caches[bi])
+            patch_hidden = self.backbone_norm(h)
+            last_patch_hidden = patch_hidden[:, -1:, :]
+        else:
+            patch_hidden = byte_hidden.new_empty((bsz, 0, d))
+            last_patch_hidden = self.byte_decoder.bos_patch.expand(bsz, 1, d).to(byte_hidden.dtype)
+
+        # Prefill local byte decoder
+        bos = self.byte_decoder.bos_patch.expand(bsz, 1, d).to(byte_hidden.dtype)
+        shifted = torch.cat([bos, patch_hidden], dim=1)
+        bpos = torch.arange(t0, device=device, dtype=torch.long)
+        cidx = torch.clamp((bpos + 1) // p, max=shifted.shape[1] - 1)
+        aligned = shifted.index_select(dim=1, index=cidx) + self.byte_decoder.pos_in_patch(bpos % p).unsqueeze(0)
+        fused = self.byte_decoder.fuse_proj(torch.cat([byte_hidden, aligned], dim=-1))
+        ref_out, dec_conv_state = self.byte_decoder.refine_conv.forward_with_cache(fused, None)
+        last_logits = self.byte_decoder.lm_head(self.byte_decoder.out_norm(fused + ref_out))[:, -1, :]
+
+        # 2. Incremental 1-byte decode loop (backbone called only every p bytes!)
+        finished = torch.zeros(bsz, dtype=torch.bool, device=device)
+        logprob_sum = torch.zeros(bsz, dtype=torch.float32, device=device)
+        gen_steps = torch.zeros(bsz, dtype=torch.float32, device=device)
+
+        for pos in range(t0, total_cap):
+            log_probs = F.log_softmax(last_logits.float(), dim=-1)
+            next_tok = torch.argmax(log_probs, dim=-1)
+            tok_lp = log_probs.gather(-1, next_tok.unsqueeze(-1)).squeeze(-1)
+
+            in_gen = pos >= prompt_lengths
+            active = in_gen & (~finished)
+            logprob_sum = logprob_sum + torch.where(active, tok_lp, torch.zeros_like(tok_lp))
+            gen_steps = gen_steps + active.float()
+
+            written = torch.where(
+                in_gen,
+                torch.where(finished, torch.full_like(next_tok, PAD_ID), next_tok),
+                seq[:, pos],
+            )
+            seq[:, pos] = written
+            finished = finished | (in_gen & (next_tok == EOS_ID))
+            if torch.all(finished) or pos == total_cap - 1:
+                seq = seq[:, : pos + 1]
+                break
+
+            tok_in = written.unsqueeze(1)
+            emb_1 = self.patch_encoder.byte_embedding(tok_in)
+            conv_1, enc_conv_state = self.patch_encoder.local_conv.forward_with_cache(emb_1, enc_conv_state)
+            bh_1 = self.patch_encoder.local_norm(emb_1 + conv_1)
+            pending_bytes = torch.cat([pending_bytes, bh_1], dim=1)
+
+            if pending_bytes.shape[1] == p:
+                new_patch = self.patch_encoder.patch_norm(
+                    self.patch_encoder.patch_proj(pending_bytes.reshape(bsz, 1, p * d))
+                )
+                pending_bytes = pending_bytes[:, 0:0, :]
+                h = new_patch
+                for bi, block in enumerate(self.blocks):
+                    h, block_caches[bi] = block.forward_with_cache(h, block_caches[bi])
+                last_patch_hidden = self.backbone_norm(h)
+
+            offset_t = torch.full((1,), pos % p, device=device, dtype=torch.long)
+            aligned_1 = last_patch_hidden + self.byte_decoder.pos_in_patch(offset_t).unsqueeze(0)
+            fused_1 = self.byte_decoder.fuse_proj(torch.cat([bh_1, aligned_1], dim=-1))
+            ref_1, dec_conv_state = self.byte_decoder.refine_conv.forward_with_cache(fused_1, dec_conv_state)
+            last_logits = self.byte_decoder.lm_head(self.byte_decoder.out_norm(fused_1 + ref_1))[:, 0, :]
+
+        mean_lp = logprob_sum / gen_steps.clamp(min=1.0)
+        confidence = torch.exp(mean_lp).clamp(min=0.0, max=1.0)
+        return seq, confidence
+
     def checkpoint_payload(self, extra: dict[str, Any] | None = None) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "arch_hash": self.arch_hash,

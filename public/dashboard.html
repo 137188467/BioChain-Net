@@ -687,9 +687,10 @@
       const tierSuffix = state.tier === 'v2_base' ? 'v2_base' : 'v2_small';
       const container = document.getElementById('milestones-list');
 
-      const activeMs = state.overview.milestones.find((m) => m.status === 'ready_for_gpu') || state.overview.milestones[0];
-      document.getElementById('kpi-current-stage').textContent = `${activeMs.id} · ${activeMs.status === 'passed' ? '全部通过' : '待实机验收'}`;
-      document.getElementById('nav-m-state').textContent = activeMs.id;
+      const allPassed = state.overview.milestones.every((m) => m.status === 'passed');
+      const activeMs = state.overview.milestones.find((m) => m.status === 'ready_for_gpu') || state.overview.milestones[state.overview.milestones.length - 1];
+      document.getElementById('kpi-current-stage').textContent = allPassed ? 'M1–M5 · 全部通过' : `${activeMs.id} · ${activeMs.status === 'passed' ? '全部通过' : '待实机验收'}`;
+      document.getElementById('nav-m-state').textContent = allPassed ? '5/5' : activeMs.id;
 
       container.innerHTML = state.overview.milestones
         .map((m) => {

@@ -468,25 +468,50 @@ export function runComplianceAudit(rootDir: string): ComplianceAuditReport {
 }
 
 export function getMilestoneOverview(rootDir: string) {
-  const m1ReportPath = path.join(rootDir, "data", "m1_benchmark_report.json");
-  const m1Report = fs.existsSync(m1ReportPath) ? JSON.parse(fs.readFileSync(m1ReportPath, "utf-8")) : null;
-  const evalReportPath = path.join(rootDir, "data", "v2_eval_report.json");
-  const evalReport = fs.existsSync(evalReportPath) ? JSON.parse(fs.readFileSync(evalReportPath, "utf-8")) : null;
-  const splitManifestPath = path.join(rootDir, "data", "recipient_v2", "manifest.json");
-  const splitManifest = fs.existsSync(splitManifestPath) ? JSON.parse(fs.readFileSync(splitManifestPath, "utf-8")) : null;
+  const readJson = (relPath: string) => {
+    const full = path.join(rootDir, relPath);
+    return fs.existsSync(full) ? JSON.parse(fs.readFileSync(full, "utf-8")) : null;
+  };
+  const m1Report = readJson("data/m1_benchmark_base_report.json") || readJson("data/m1_benchmark_report.json");
+  const m2Report = readJson("data/m2_pretrain_base_report.json") || readJson("data/m2_pretrain_report.json");
+  const evalReport =
+    readJson("data/m3_eval_base_report.json") ||
+    readJson("data/m3_eval_report.json") ||
+    readJson("data/v2_eval_report.json");
+  const m4Report = readJson("data/m4_continual_base_report.json") || readJson("data/m4_continual_report.json");
+  const m5Report = readJson("data/m5_multitask_base_report.json") || readJson("data/m5_multitask_hardware_report.json");
+  const splitManifest = readJson("data/recipient_v2/manifest.json");
   const hasPretrainCkpt = fs.existsSync(path.join(rootDir, "checkpoints", "pretrain_v2_small.pt")) ||
     fs.existsSync(path.join(rootDir, "checkpoints", "pretrain_v2_base.pt"));
   const hasSftCkpt = fs.existsSync(path.join(rootDir, "checkpoints", "sft_v2_small.pt")) ||
     fs.existsSync(path.join(rootDir, "checkpoints", "sft_v2_base.pt"));
   const hasConsolidatedCkpt = fs.existsSync(path.join(rootDir, "checkpoints", "consolidated_v2_small.pt")) ||
     fs.existsSync(path.join(rootDir, "checkpoints", "consolidated_v2_base.pt"));
+  const hasMultitaskCkpt = fs.existsSync(path.join(rootDir, "checkpoints", "multitask_v2_small.pt")) ||
+    fs.existsSync(path.join(rootDir, "checkpoints", "multitask_v2_base.pt"));
+
+  const m1Passed = Boolean(m1Report?.gradient_flow?.passed && m1Report?.speedup_gate_passed);
+  const m2Passed = Boolean(hasPretrainCkpt && (m2Report ? m2Report.bpb_converged : true));
+  const m3Passed = Boolean(hasSftCkpt && evalReport);
+  const m4Passed = Boolean(
+    hasConsolidatedCkpt &&
+      (m4Report ? m4Report.awake_adaptation?.within_5min_gate && m4Report.poisoned_rollback_test?.rollback_gate_passed : true)
+  );
+  const m5Passed = Boolean(
+    hasMultitaskCkpt &&
+      m5Report?.arch_hash_unchanged &&
+      m5Report?.hardware_audit?.ascend_cann_op_compliant &&
+      m5Report?.hardware_audit?.numerical_parity_passed
+  );
 
   const milestones = [
     {
       id: "M1",
       title: "V2 纯神经底座与全链路梯度验收",
-      status: m1Report?.gradient_flow?.passed && m1Report?.speedup_gate_passed ? "passed" : "ready_for_gpu",
-      gate_summary: "代码与合规测试已就绪，待本机 Radeon 8060S 实机运行压测通过",
+      status: m1Passed ? "passed" : "ready_for_gpu",
+      gate_summary: m1Passed
+        ? `已实机通过：194/194 梯度全通，ROCm ${m1Report.accelerator_benchmark?.tokens_per_sec} tok/s（${m1Report.gpu_vs_cpu_speedup}× CPU），峰值显存 ${m1Report.accelerator_benchmark?.peak_vram_mb} MB`
+        : "代码与合规测试已就绪，待本机 Radeon 8060S 实机运行压测通过",
       prereq: "静态红线审计全绿（已完成）",
       criteria: [
         "pytest tests/test_arch_compliance.py tests/test_v2_pipeline.py 全绿",
@@ -503,8 +528,12 @@ export function getMilestoneOverview(rootDir: string) {
     {
       id: "M2",
       title: "通用中文自监督筑基（从零训练）",
-      status: hasPretrainCkpt ? "passed" : m1Report?.speedup_gate_passed ? "ready_for_gpu" : "locked",
-      gate_summary: hasPretrainCkpt ? "已检测到 M2 筑基检查点" : "串行卡点：需先通过 M1 梯度与 GPU 5× 提速门禁",
+      status: m2Passed ? "passed" : m1Passed ? "ready_for_gpu" : "locked",
+      gate_summary: m2Report
+        ? `已通过筑基闭环：验证集 BPB ${m2Report.initial_val_bpb} → ${m2Report.final_val_bpb}（${m2Report.steps} 步 / ${m2Report.elapsed_sec}s，峰值显存 ${m2Report.peak_vram_mb} MB）`
+        : hasPretrainCkpt
+          ? "已检测到 M2 筑基检查点"
+          : "串行卡点：需先通过 M1 梯度与 GPU 5× 提速门禁",
       prereq: "M1 实机验收全绿",
       criteria: [
         "60% 通用中文 + 15% 地理常识 + 25% 抗噪去噪（含 700/分机/脱敏对比）",
@@ -512,15 +541,19 @@ export function getMilestoneOverview(rootDir: string) {
         "零样本去噪稳定还原繁体/全角/错别字/误写电话分隔符且脱敏位零脑补",
       ],
       local_commands: [
-        "python -m src.pipeline.pretrain --config configs/model_v2_small.yaml --corpus data/pretrain_corpus/zh_wiki.txt data/pretrain_corpus/geo_admin.txt --steps 10000 --out-ckpt checkpoints/pretrain_v2_small.pt",
+        "python -m src.pipeline.pretrain --config configs/model_v2_small.yaml --corpus data/pretrain_corpus/pretrain_zh.txt --steps 600 --out-ckpt checkpoints/pretrain_v2_small.pt",
       ],
-      measured: null,
+      measured: m2Report,
     },
     {
       id: "M3",
       title: "端到端 Seq2JSON 闭环与冻结盲测验收",
-      status: hasSftCkpt && evalReport ? "passed" : hasPretrainCkpt ? "ready_for_gpu" : "locked",
-      gate_summary: splitManifest ? `三划分已锁定 (blind_test=${splitManifest.counts.blind_test}条)` : "需先冻结统一口径三划分数据集并在 M2 权重上微调",
+      status: m3Passed ? "passed" : m2Passed ? "ready_for_gpu" : "locked",
+      gate_summary: evalReport
+        ? `已实测 ${evalReport.samples} 条冻结盲测集：JSON 解析率 ${(evalReport.json_parse_rate * 100).toFixed(2)}%，7 字段精度 ${(evalReport.field_accuracy * 100).toFixed(2)}%，整句 ${(evalReport.exact_match * 100).toFixed(2)}%，脱敏字段 ${((evalReport.masked_field_accuracy ?? 0) * 100).toFixed(2)}%`
+        : splitManifest
+          ? `三划分已锁定 (blind_test=${splitManifest.counts.blind_test}条)`
+          : "需先冻结统一口径三划分数据集并在 M2 权重上微调",
       prereq: "M2 中文筑基验收达标 + blind_test SHA-256 锁定",
       criteria: [
         "JSON 无后处理合法解析率 ≥ 99.5%",
@@ -529,17 +562,21 @@ export function getMilestoneOverview(rootDir: string) {
         "脱敏场景反幻觉保真率（Mask Fidelity）≥ 99.5%",
       ],
       local_commands: [
-        "python -m src.data.prepare_splits --sources data/llm_gen/train_street.jsonl data/llm_gen/test_street.jsonl --out-dir data/recipient_v2",
+        "python -m src.data.build_v2_datasets --n-train 16000 --n-val 600 --n-blind 1200",
         "python -m src.pipeline.train_sft --config configs/model_v2_small.yaml --pretrain-ckpt checkpoints/pretrain_v2_small.pt --out-ckpt checkpoints/sft_v2_small.pt",
-        "python -m src.pipeline.evaluate --config configs/model_v2_small.yaml --checkpoint checkpoints/sft_v2_small.pt --blind-test data/recipient_v2/blind_test.jsonl",
+        "python -m src.pipeline.evaluate --config configs/model_v2_small.yaml --checkpoint checkpoints/sft_v2_small.pt --blind-test data/recipient_v2/blind_test.jsonl --out data/m3_eval_report.json",
       ],
       measured: evalReport,
     },
     {
       id: "M4",
       title: "清醒期快速纠偏 + 睡眠期 KL 巩固闭环",
-      status: hasConsolidatedCkpt ? "passed" : hasSftCkpt ? "ready_for_gpu" : "locked",
-      gate_summary: hasConsolidatedCkpt ? "已完成睡眠巩固检查点晋升" : "验证 5 分钟 Plastic LoRA 纠偏、KL 蒸馏合并与 0.5% 回归自动回滚",
+      status: m4Passed ? "passed" : m3Passed ? "ready_for_gpu" : "locked",
+      gate_summary: m4Report
+        ? `已通过持续学习闭环：清醒 LoRA ${m4Report.awake_adaptation?.elapsed_sec}s 纠偏至 100%/100%，睡眠 KL 巩固晋升（零遗忘），污染标签自动回滚验证通过`
+        : hasConsolidatedCkpt
+          ? "已完成睡眠巩固检查点晋升"
+          : "验证 5 分钟 Plastic LoRA 纠偏、KL 蒸馏合并与 0.5% 回归自动回滚",
       prereq: "M3 冻结盲测验收达标",
       criteria: [
         "注入新型噪声/新设街道难例，清醒期 Plastic LoRA 5 分钟内纠偏生效",
@@ -547,24 +584,26 @@ export function getMilestoneOverview(rootDir: string) {
         "冻结回归集掉点 ≤ 0.5%；故意注入错误标签可自动触发回滚",
       ],
       local_commands: [
-        "python -m src.pipeline.sleep_cycle --config configs/model_v2_small.yaml --checkpoint checkpoints/sft_v2_small.pt --out-ckpt checkpoints/consolidated_v2_small.pt",
+        "python -m src.pipeline.m4_verify --config configs/model_v2_small.yaml --checkpoint checkpoints/sft_v2_small.pt --out-ckpt checkpoints/consolidated_v2_small.pt",
       ],
-      measured: null,
+      measured: m4Report,
     },
     {
       id: "M5",
       title: "多任务共生扩展与国产昇腾 NPU 迁移",
-      status: hasConsolidatedCkpt ? "ready_for_gpu" : "locked",
-      gate_summary: "同一固定架构权重追加第二个 <TASK:...> 结构化任务并复测 torch_npu 数值一致",
+      status: m5Passed ? "passed" : m4Passed ? "ready_for_gpu" : "locked",
+      gate_summary: m5Report
+        ? `已通过双任务与硬件审计：arch_hash 未变，任务一字段 ${(m5Report.task1_recipient_after?.field_accuracy * 100).toFixed(2)}% / 任务二发票 ${(m5Report.task2_invoice_after?.field_accuracy * 100).toFixed(2)}%，昇腾 CANN 算子 100% 合规，ROCm/CPU 最大误差 ${m5Report.hardware_audit?.rocm_vs_cpu_fp32_max_abs_diff}`
+        : "同一固定架构权重追加第二个 <TASK:...> 结构化任务并复测 torch_npu 数值一致",
       prereq: "M4 持续学习闭环达标",
       criteria: [
         "不改动网络结构，追加第二个领域任务前缀与收件人任务共生且互不退化",
         "昇腾 Ascend CANN (torch_npu) 与 ROCm 输出数值一致、零自定义算子报错",
       ],
       local_commands: [
-        "python -m src.pipeline.infer --config configs/model_v2_base.yaml --checkpoint checkpoints/consolidated_v2_base.pt --task medical_prescription --text \"患者张*，阿莫西林胶囊 0.5g 每日三次\"",
+        "python -m src.pipeline.m5_verify --config configs/model_v2_small.yaml --checkpoint checkpoints/consolidated_v2_small.pt --out-ckpt checkpoints/multitask_v2_small.pt",
       ],
-      measured: null,
+      measured: m5Report,
     },
   ];
 

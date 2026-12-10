@@ -1,0 +1,62 @@
+{
+  "milestone": "M4",
+  "arch_hash": "5855fa9e9f16e2629dbba3bf9dc10f794439095a2e8f98ef73a127c730d232d3",
+  "base_ckpt_sha256": "3ed647bf294e3aa78d8ccfe1e3759309f670ea3f98faaea6ded3575f50aaa840",
+  "consolidated_ckpt_sha256": "551a2c2c0badde342ea3178d706cfb5bf4e5a918cbb2c9aaa79ea148220965ba",
+  "novel_before_awake": {
+    "field_accuracy": 0.2143,
+    "exact_match": 0.0
+  },
+  "awake_adaptation": {
+    "elapsed_sec": 15.74,
+    "within_5min_gate": true,
+    "steps": 40.0,
+    "final_loss": 0.0009452237864024937,
+    "novel_after_awake": {
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    }
+  },
+  "sleep_consolidation": {
+    "promoted": true,
+    "rolled_back": false,
+    "reason": "regression_gate_passed",
+    "before": {
+      "field_accuracy": 0.8125,
+      "exact_match": 0.1875,
+      "mask_fidelity": 0.5
+    },
+    "after": {
+      "field_accuracy": 0.8683,
+      "exact_match": 0.3594,
+      "mask_fidelity": 1.0
+    },
+    "kl_anchor_weight": 0.5,
+    "steps": 20,
+    "consolidated_records": 4,
+    "novel_after_sleep": {
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    }
+  },
+  "poisoned_rollback_test": {
+    "promoted": false,
+    "rolled_back": true,
+    "reason": "regression_gate_triggered(field_drop=0.7946, exact_drop=0.3594, mask_fidelity=0.0000)",
+    "before": {
+      "field_accuracy": 0.8683,
+      "exact_match": 0.3594,
+      "mask_fidelity": 1.0
+    },
+    "after": {
+      "field_accuracy": 0.0737,
+      "exact_match": 0.0,
+      "mask_fidelity": 0.0
+    },
+    "kl_anchor_weight": 0.0,
+    "steps": 25,
+    "consolidated_records": 0,
+    "weights_exact_restored": true,
+    "rollback_gate_passed": true
+  }
+}

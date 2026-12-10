@@ -1,0 +1,44 @@
+{
+  "milestone": "M5",
+  "arch_hash": "5855fa9e9f16e2629dbba3bf9dc10f794439095a2e8f98ef73a127c730d232d3",
+  "arch_hash_unchanged": true,
+  "multitask_ckpt_sha256": "754489f9f2050915b5fef94d38581a3e679fd53ca4633c8da5be37c5251c8d17",
+  "multitask_train_sec": 125.2,
+  "task1_recipient_before": {
+    "field_accuracy": 0.942,
+    "exact_match": 0.6406,
+    "json_parse_rate": 1.0
+  },
+  "task1_recipient_after": {
+    "field_accuracy": 0.9062,
+    "exact_match": 0.4844,
+    "json_parse_rate": 1.0,
+    "field_drop": 0.0358
+  },
+  "task2_invoice_after": {
+    "samples": 100,
+    "json_parse_rate": 0.95,
+    "field_accuracy": 0.862,
+    "exact_match": 0.61
+  },
+  "multitask_coexistence_passed": false,
+  "hardware_audit": {
+    "backend_tested": "rocm",
+    "device_name": "AMD Radeon(TM) 8060S Graphics",
+    "ascend_npu_hook_ready": true,
+    "leaf_operator_types": [
+      "Conv1d",
+      "Embedding",
+      "Linear",
+      "PlasticLoRALinear",
+      "RMSNorm",
+      "RotaryEmbedding"
+    ],
+    "unsupported_custom_ops": [],
+    "ascend_cann_op_compliant": true,
+    "rocm_vs_cpu_fp32_max_abs_diff": 1.8e-05,
+    "rocm_vs_cpu_fp32_mean_abs_diff": 2e-06,
+    "rocm_vs_cpu_top1_agreement": 1.0,
+    "numerical_parity_passed": true
+  }
+}

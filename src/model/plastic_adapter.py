@@ -59,8 +59,9 @@ class PlasticLoRALinear(nn.Module):
 
     @torch.no_grad()
     def merge_into_slow_weights(self) -> None:
-        """Losslessly fold awake plastic adaptation into slow weight and reset bypass."""
+        """Losslessly fold awake plastic adaptation into slow weight and zero-reset bypass."""
         if self.rank > 0:
             merged_delta = (self.plastic_b @ self.plastic_a) * self.scale
             self.weight.add_(merged_delta.to(self.weight.dtype))
-            self.reset_plastic()
+            nn.init.kaiming_uniform_(self.plastic_a, a=math.sqrt(5))
+            self.plastic_b.zero_()

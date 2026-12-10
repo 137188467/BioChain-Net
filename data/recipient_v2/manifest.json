@@ -1,0 +1,20 @@
+{
+  "policy": {
+    "missing_province": "infer_from_geo_knowledge",
+    "canonical_output": "simplified_chinese_7_field_json",
+    "phone_extension_format": "<main>-<ext>",
+    "mask_fidelity_target": 0.995,
+    "disjoint_blind_rare_names": 24
+  },
+  "counts": {
+    "train": 20462,
+    "val": 600,
+    "blind_test": 1200
+  },
+  "sha256": {
+    "train": "5371cf4284315548ed7836c539ba6e89c9e483d46fbcac0b61191b2c5ee3b3f4",
+    "val": "534f7db66deead8214231e8ce8c2c8b14ee335435ee6fcf07c90b1d8110f6315",
+    "blind_test": "2b6d6b736d5dfd7e74c209b0d44467b153189f483c9cbc7a8788816e8446aba2"
+  },
+  "train_blind_leaks": 0
+}

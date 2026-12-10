@@ -164,3 +164,28 @@ def test_mask_fidelity_anti_hallucination_checker() -> None:
     hallucinated = {**target, "recipient_name": "张三"}
     assert check_mask_fidelity(target, target) == (True, True)
     assert check_mask_fidelity(target, hallucinated) == (True, False)
+
+
+def test_incremental_cache_exact_equivalence() -> None:
+    """Verify O(T) KV-Cache + DeltaMem M_t + Conv1d buffer matches full-prefix decoding bit-for-bit."""
+    torch.manual_seed(29)
+    cfg = BioChainV2Config(
+        tier="cache_equiv",
+        d_model=64,
+        n_layers=3,
+        delta_layer_stride=3,
+        n_heads=4,
+        n_kv_heads=2,
+        ffn_hidden_dim=128,
+        delta_chunk_size=8,
+        patch_size=2,
+        plastic_lora_rank=4,
+    )
+    model = BioChainV2Model(cfg).eval()
+    prompts = torch.randint(0, 256, (2, 13))
+    lengths = torch.tensor([11, 13], dtype=torch.long)
+    with torch.no_grad():
+        seq_ref, conf_ref = model.generate_ragged_batch(prompts, lengths, min_prompt_len=11, max_new_bytes=16)
+        seq_cached, conf_cached = model.generate_cached(prompts, lengths, min_prompt_len=11, max_new_bytes=16)
+    assert torch.equal(seq_ref, seq_cached)
+    assert torch.allclose(conf_ref, conf_cached, atol=1e-4)

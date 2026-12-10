@@ -154,6 +154,100 @@ class ChunkwiseDeltaMemory(nn.Module):
         out = out * F.silu(self.out_gate(x))
         return self.o_proj(out)
 
+    def forward_with_cache(
+        self,
+        x: torch.Tensor,
+        state: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Incremental exact Delta Rule forward supporting both prefill (L>1) and O(1) step (L=1)."""
+        bsz, seq_len, _ = x.shape
+        orig_dtype = x.dtype
+
+        if seq_len == 1:
+            q = F.normalize(self.q_proj(x).view(bsz, self.n_heads, self.head_dim), p=2, dim=-1, eps=1e-6).float()
+            k = F.normalize(self.k_proj(x).view(bsz, self.n_heads, self.head_dim), p=2, dim=-1, eps=1e-6).float()
+            v = self.v_proj(x).view(bsz, self.n_heads, self.head_dim).float()
+            lam = torch.sigmoid(self.forget_proj(x).squeeze(1)).float().clamp(min=1e-4, max=1.0).unsqueeze(-1).unsqueeze(-1)
+            beta = torch.sigmoid(self.write_proj(x).squeeze(1)).float().unsqueeze(-1)
+
+            if state is None:
+                state = torch.zeros(bsz, self.n_heads, self.head_dim, self.head_dim, device=x.device, dtype=torch.float32)
+
+            prev_v = torch.matmul(state, k.unsqueeze(-1)).squeeze(-1)
+            u_t = beta * (v - prev_v)
+            new_state = lam * state + torch.matmul(u_t.unsqueeze(-1), k.unsqueeze(-2))
+            o_t = torch.matmul(new_state, q.unsqueeze(-1)).squeeze(-1).unsqueeze(2)
+
+            out = self.out_norm(o_t.to(orig_dtype))
+            out = out.transpose(1, 2).contiguous().view(bsz, 1, self.d_model)
+            out = out * F.silu(self.out_gate(x))
+            return self.o_proj(out), new_state
+
+        c = self.chunk_size
+        q = F.normalize(self.q_proj(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2), p=2, dim=-1, eps=1e-6)
+        k = F.normalize(self.k_proj(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2), p=2, dim=-1, eps=1e-6)
+        v = self.v_proj(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
+        lam = torch.sigmoid(self.forget_proj(x)).transpose(1, 2).unsqueeze(-1)
+        beta = torch.sigmoid(self.write_proj(x)).transpose(1, 2).unsqueeze(-1)
+
+        rem = seq_len % c
+        pad_len = (c - rem) if rem != 0 else 0
+        if pad_len > 0:
+            q = F.pad(q, (0, 0, 0, pad_len))
+            k = F.pad(k, (0, 0, 0, pad_len))
+            v = F.pad(v, (0, 0, 0, pad_len))
+            lam = F.pad(lam, (0, 0, 0, pad_len), value=1.0)
+            beta = F.pad(beta, (0, 0, 0, pad_len), value=0.0)
+
+        n_chunks = q.shape[2] // c
+        q_f = q.float().view(bsz, self.n_heads, n_chunks, c, self.head_dim)
+        k_f = k.float().view(bsz, self.n_heads, n_chunks, c, self.head_dim)
+        v_f = v.float().view(bsz, self.n_heads, n_chunks, c, self.head_dim)
+        lam_f = lam.float().view(bsz, self.n_heads, n_chunks, c, 1).clamp(min=1e-4, max=1.0)
+        beta_f = beta.float().view(bsz, self.n_heads, n_chunks, c, 1)
+
+        causal_mask = torch.tril(torch.ones(c, c, device=x.device, dtype=torch.bool))
+        strict_lower_mask = torch.tril(torch.ones(c, c, device=x.device, dtype=torch.bool), diagonal=-1)
+        cur_state = (
+            torch.zeros(bsz, self.n_heads, self.head_dim, self.head_dim, device=x.device, dtype=torch.float32)
+            if state is None
+            else state
+        )
+        chunk_outputs: list[torch.Tensor] = []
+
+        for idx in range(n_chunks):
+            qc, kc, vc = q_f[:, :, idx], k_f[:, :, idx], v_f[:, :, idx]
+            lam_c, beta_c = lam_f[:, :, idx], beta_f[:, :, idx]
+            log_lam = torch.log(lam_c)
+            cum_log = torch.cumsum(log_lam, dim=-2)
+            prev_log = cum_log - log_lam
+
+            diff_strict = (prev_log - cum_log.transpose(-1, -2)).clamp(min=-30.0, max=0.0)
+            decay_strict = torch.where(strict_lower_mask, torch.exp(diff_strict), torch.zeros_like(diff_strict))
+            diff_causal = (cum_log - cum_log.transpose(-1, -2)).clamp(min=-30.0, max=0.0)
+            decay_causal = torch.where(causal_mask, torch.exp(diff_causal), torch.zeros_like(diff_causal))
+
+            kk = torch.matmul(kc, kc.transpose(-1, -2))
+            lower_mat = beta_c * decay_strict * kk
+            prev_read = torch.matmul(kc, cur_state.transpose(-1, -2)) * torch.exp(prev_log)
+            rhs = beta_c * (vc - prev_read)
+            u_write = torch.matmul(self._invert_unit_lower(lower_mat), rhs)
+
+            qk = torch.matmul(qc, kc.transpose(-1, -2))
+            intra_out = torch.matmul(qk * decay_causal, u_write)
+            inter_out = torch.matmul(qc * torch.exp(cum_log), cur_state.transpose(-1, -2))
+            chunk_outputs.append(inter_out + intra_out)
+
+            end_log = cum_log[:, :, -1:, :]
+            u_decay = torch.exp((end_log - cum_log).clamp(min=-30.0, max=0.0))
+            cur_state = cur_state * torch.exp(end_log) + torch.matmul((u_write * u_decay).transpose(-1, -2), kc)
+
+        out = torch.cat(chunk_outputs, dim=2)[:, :, :seq_len, :]
+        out = self.out_norm(out.to(orig_dtype))
+        out = out.transpose(1, 2).contiguous().view(bsz, seq_len, self.d_model)
+        out = out * F.silu(self.out_gate(x))
+        return self.o_proj(out), cur_state
+
 
 class DeltaMemoryBlock(nn.Module):
     """Hippocampus fast-weight block interleaved inside the BioChain-Net V2 backbone."""
@@ -183,3 +277,13 @@ class DeltaMemoryBlock(nn.Module):
         x = x + self.delta_mem(self.norm1(x))
         x = x + self.ffn(self.norm2(x))
         return x
+
+    def forward_with_cache(
+        self,
+        x: torch.Tensor,
+        state: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        mem_out, new_state = self.delta_mem.forward_with_cache(self.norm1(x), state=state)
+        x = x + mem_out
+        x = x + self.ffn(self.norm2(x))
+        return x, new_state

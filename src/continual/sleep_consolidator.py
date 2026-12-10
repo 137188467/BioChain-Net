@@ -66,11 +66,8 @@ class SleepConsolidator:
         """Merge plastic bypass, train with CE + KL anchor, and rollback if regression > 0.5%."""
         before_metrics = evaluate_regression_fn(self.model)
 
-        # Snapshot pre-sleep state strictly for automatic rollback and KL anchor teacher
-        rollback_state = {k: v.detach().clone() for k, v in self.model.state_dict().items()}
-        teacher = copy.deepcopy(self.model).eval()
-        for param in teacher.parameters():
-            param.requires_grad = False
+        # Snapshot pre-sleep state on CPU for automatic rollback
+        rollback_state = {k: v.detach().cpu().clone() for k, v in self.model.state_dict().items()}
 
         mixed_records, anchor_records = self.buffer.sample_sleep_mix(
             batch_total=batch_total,
@@ -88,11 +85,6 @@ class SleepConsolidator:
                 consolidated_records=0,
             )
 
-        # Fold any awake plastic bypass into slow weights prior to consolidated fine-tuning
-        self.model.merge_plastic_to_slow()
-        self.model.set_awake_plastic_only(False)
-        self.model.train()
-
         device = self.dm.info.device
         mix_ids, mix_labels = _collate_records(
             mixed_records, self.tokenizer, self.model.config.max_byte_len, device
@@ -103,25 +95,44 @@ class SleepConsolidator:
             else mix_ids
         )
 
+        # Precompute frozen teacher anchor distribution once (saves full teacher VRAM & compute)
+        self.model.eval()
+        with torch.no_grad():
+            with self.dm.autocast():
+                teacher_anchor_logits = self.model.forward(anchor_ids).float()
+            teacher_probs = F.softmax(teacher_anchor_logits, dim=-1)
+            teacher_log_probs = F.log_softmax(teacher_anchor_logits, dim=-1)
+            del teacher_anchor_logits
+
+        # Fold any awake plastic bypass into slow weights prior to consolidated fine-tuning
+        self.model.merge_plastic_to_slow()
+        self.model.set_awake_plastic_only(False)
+        prev_ckpt_flag = self.model.gradient_checkpointing
+        self.model.gradient_checkpointing = True
+        self.model.train()
+
         optimizer = AdamW(self.model.parameters(), lr=self.lr, weight_decay=0.05)
 
         for _ in range(steps):
             optimizer.zero_grad(set_to_none=True)
             with self.dm.autocast():
                 ce_loss = self.model.compute_loss(mix_ids, mix_labels)
-                student_anchor_logits = self.model.forward(anchor_ids)
-                with torch.no_grad():
-                    teacher_anchor_logits = teacher.forward(anchor_ids)
-                # KL(P_old || P_new) anchoring prevents catastrophic forgetting of old knowledge
-                teacher_probs = F.softmax(teacher_anchor_logits.float(), dim=-1)
-                student_log_probs = F.log_softmax(student_anchor_logits.float(), dim=-1)
-                teacher_log_probs = F.log_softmax(teacher_anchor_logits.float(), dim=-1)
-                kl_loss = (teacher_probs * (teacher_log_probs - student_log_probs)).sum(dim=-1).mean()
-                total_loss = ce_loss + self.kl_weight * kl_loss
+                if self.kl_weight > 0.0:
+                    student_anchor_logits = self.model.forward(anchor_ids)
+                    student_log_probs = F.log_softmax(student_anchor_logits.float(), dim=-1)
+                    kl_loss = (teacher_probs * (teacher_log_probs - student_log_probs)).sum(dim=-1).mean()
+                    total_loss = ce_loss + self.kl_weight * kl_loss
+                else:
+                    total_loss = ce_loss
 
             total_loss.backward()
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
             optimizer.step()
+
+        self.model.gradient_checkpointing = prev_ckpt_flag
+        del optimizer, teacher_probs, teacher_log_probs, mix_ids, mix_labels, anchor_ids
+        if self.dm.info.backend in ("rocm", "cuda"):
+            torch.cuda.empty_cache()
 
         self.model.merge_plastic_to_slow()
         self.model.eval()
@@ -129,10 +140,13 @@ class SleepConsolidator:
 
         field_drop = before_metrics.field_accuracy - after_metrics.field_accuracy
         exact_drop = before_metrics.exact_match - after_metrics.exact_match
-        mask_violated = after_metrics.mask_fidelity < 0.995
+        mask_drop = before_metrics.mask_fidelity - after_metrics.mask_fidelity
+        mask_violated = (mask_drop > self.max_allowed_drop) or (
+            before_metrics.mask_fidelity >= 0.995 and after_metrics.mask_fidelity < 0.995
+        )
 
         if field_drop > self.max_allowed_drop or exact_drop > self.max_allowed_drop or mask_violated:
-            self.model.load_state_dict(rollback_state, strict=True)
+            self.model.load_state_dict({k: v.to(device) for k, v in rollback_state.items()}, strict=True)
             return SleepConsolidationReport(
                 promoted=False,
                 rolled_back=True,

@@ -1,0 +1,36 @@
+{
+  "milestone": "M1",
+  "tier": "v2_base",
+  "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e",
+  "parameter_counts": {
+    "total": 126383376,
+    "slow": 125596944,
+    "plastic": 786432
+  },
+  "gradient_flow": {
+    "passed": true,
+    "checked_tensors": 284,
+    "missing_grad": [],
+    "zero_grad": []
+  },
+  "accelerator_benchmark": {
+    "backend": "rocm",
+    "tokens_per_sec": 7945.5,
+    "step_ms": 515.51,
+    "peak_vram_mb": 3423.6
+  },
+  "cpu_benchmark": {
+    "backend": "cpu",
+    "tokens_per_sec": 25.9,
+    "step_ms": 39521.57,
+    "peak_vram_mb": 0.0
+  },
+  "gpu_vs_cpu_speedup": 306.78,
+  "speedup_gate_passed": true,
+  "vram_gate_passed": true,
+  "delta_negation_toy": {
+    "passed": true,
+    "initial_loss": 5.8253,
+    "final_loss": 0.0033
+  }
+}

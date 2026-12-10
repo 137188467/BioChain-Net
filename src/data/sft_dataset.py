@@ -64,6 +64,12 @@ def check_blind_test_leakage(
 
     blind_exact = set(blind_texts)
     blind_ngrams = [_char_ngrams(t) for t in blind_texts]
+    blind_lens = [len(s) for s in blind_ngrams]
+    inv_index: dict[str, list[int]] = {}
+    for b_idx, b_ng in enumerate(blind_ngrams):
+        for ng in b_ng:
+            inv_index.setdefault(ng, []).append(b_idx)
+
     leaks: list[dict[str, Any]] = []
 
     for idx, cand in enumerate(candidate_texts):
@@ -71,11 +77,18 @@ def check_blind_test_leakage(
             leaks.append({"index": idx, "type": "exact_match", "sample": cand[:60]})
             continue
         c_ng = _char_ngrams(cand)
-        for b_idx, b_ng in enumerate(blind_ngrams):
-            union = len(c_ng | b_ng)
-            if union == 0:
+        c_len = len(c_ng)
+        if c_len == 0:
+            continue
+        overlap_counts: dict[int, int] = {}
+        for ng in c_ng:
+            for b_idx in inv_index.get(ng, ()):
+                overlap_counts[b_idx] = overlap_counts.get(b_idx, 0) + 1
+        for b_idx, inter in overlap_counts.items():
+            union = c_len + blind_lens[b_idx] - inter
+            if union <= 0:
                 continue
-            sim = len(c_ng & b_ng) / union
+            sim = inter / union
             if sim >= ngram_jaccard_threshold:
                 leaks.append({
                     "index": idx,

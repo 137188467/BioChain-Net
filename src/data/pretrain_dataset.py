@@ -45,6 +45,31 @@ class PackedPretrainByteDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
                     if text:
                         raw_lines.append(text)
 
+        # Pack documents into seq_len chunks without splitting denoising pairs across boundaries
+        chunks: list[list[int]] = []
+        buf: list[int] = []
+
+        def _push_doc(doc: list[int]) -> None:
+            nonlocal buf
+            if len(doc) > self.seq_len:
+                # Long prose document: pack sequentially
+                for tok in doc:
+                    buf.append(tok)
+                    if len(buf) == self.seq_len:
+                        chunks.append(buf)
+                        buf = []
+                return
+            if len(buf) + len(doc) > self.seq_len:
+                if len(buf) > 0:
+                    # Pad remaining tail with EOS_ID so next doc (e.g. denoise pair) starts cleanly
+                    buf.extend([EOS_ID] * (self.seq_len - len(buf)))
+                    chunks.append(buf)
+                    buf = []
+            buf.extend(doc)
+            if len(buf) == self.seq_len:
+                chunks.append(buf)
+                buf = []
+
         for text in raw_lines:
             if rng.random() < denoise_ratio:
                 noisy = corrupt_chinese_text(text, rng)
@@ -58,10 +83,10 @@ class PackedPretrainByteDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
                 )
             else:
                 doc = [BOS_ID] + self.tokenizer.encode_raw(text) + [EOS_ID]
-            stream.extend(doc)
+            _push_doc(doc)
 
         # Always inject contrastive corrupted-phone, 700/ext, and mask-fidelity denoising pairs
-        synth_count = max(128, int(len(raw_lines) * 0.15))
+        synth_count = max(512, int(len(raw_lines) * 0.25))
         for noisy, clean in generate_synthetic_phone_and_mask_pairs(rng, count=synth_count):
             doc = (
                 [BOS_ID, TASK_ID]
@@ -71,15 +96,18 @@ class PackedPretrainByteDataset(Dataset[tuple[torch.Tensor, torch.Tensor]]):
                 + self.tokenizer.encode_raw(clean)
                 + [JSON_END_ID, EOS_ID]
             )
-            stream.extend(doc)
+            _push_doc(doc)
 
-        self.data = torch.tensor(stream, dtype=torch.long)
-        self.n_chunks = max(0, (len(self.data) - 1) // self.seq_len)
+        if len(buf) > 0:
+            buf.extend([EOS_ID] * (self.seq_len - len(buf)))
+            chunks.append(buf)
+
+        self.chunks = torch.tensor(chunks, dtype=torch.long) if chunks else torch.empty((0, self.seq_len), dtype=torch.long)
+        self.n_chunks = len(chunks)
 
     def __len__(self) -> int:
         return self.n_chunks
 
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, torch.Tensor]:
-        start = idx * self.seq_len
-        chunk = self.data[start : start + self.seq_len]
+        chunk = self.chunks[idx]
         return chunk, chunk.clone()

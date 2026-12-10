@@ -18,7 +18,7 @@ import yaml
 
 from src.hardware.device_manager import DeviceManager
 from src.model.biochain_v2 import BioChainV2Config, BioChainV2Model
-from src.model.byte_tokenizer import ByteTokenizer
+from src.model.byte_tokenizer import ByteTokenizer, PAD_ID
 
 CANONICAL_KEYS: tuple[str, ...] = (
     "recipient_name",
@@ -60,8 +60,16 @@ def infer_single(
     tokenizer = ByteTokenizer()
     prompt_ids = tokenizer.build_prompt_ids(raw_text, task_name=task_name, enable_think=enable_think)
     prompt_tensor = torch.tensor([prompt_ids], dtype=torch.long, device=device)
-
-    full_ids, conf_tensor = model.generate(prompt_tensor, max_new_bytes=max_new_bytes, temperature=0.0)
+    lengths_t = torch.tensor([len(prompt_ids)], dtype=torch.long, device=device)
+    use_amp = device.type in ("cuda", "npu")
+    amp_ctx = torch.autocast(device_type=device.type, dtype=torch.bfloat16) if use_amp else torch.no_grad()
+    with amp_ctx:
+        full_ids, conf_tensor = model.generate_cached(
+            prompt_tensor,
+            lengths_t,
+            min_prompt_len=len(prompt_ids),
+            max_new_bytes=max_new_bytes,
+        )
     generated_ids = full_ids[0, len(prompt_ids) - 1 :].detach().cpu().tolist()
     think_text, json_text = tokenizer.extract_json_payload(generated_ids)
 
@@ -85,6 +93,73 @@ def infer_single(
         "confidence": round(float(conf_tensor[0].detach().cpu()), 4),
         "arch_hash": model.arch_hash,
     }
+
+
+def infer_batch(
+    model: BioChainV2Model,
+    items: list[tuple[str, str]],
+    device: torch.device,
+    batch_size: int = 32,
+    max_new_bytes: int = 256,
+    use_bf16: bool = True,
+) -> list[dict[str, Any]]:
+    """Pure end-to-end batched neural extraction (sorted by prompt length for minimal padding)."""
+    tokenizer = ByteTokenizer()
+    indexed_prompts: list[tuple[int, list[int]]] = []
+    for idx, (raw_text, task_name) in enumerate(items):
+        p_ids = tokenizer.build_prompt_ids(raw_text, task_name=task_name, enable_think=False)
+        indexed_prompts.append((idx, p_ids))
+
+    # Sort by prompt length so ragged batches have near-identical lengths
+    indexed_prompts.sort(key=lambda pair: len(pair[1]))
+    results: list[dict[str, Any]] = [{} for _ in items]
+
+    use_amp = use_bf16 and device.type in ("cuda", "npu")
+    amp_ctx = torch.autocast(device_type=device.type, dtype=torch.bfloat16) if use_amp else torch.no_grad()
+
+    for start in range(0, len(indexed_prompts), batch_size):
+        chunk = indexed_prompts[start : start + batch_size]
+        lens = [len(p) for _, p in chunk]
+        max_len = max(lens)
+        min_len = min(lens)
+        prompt_t = torch.full((len(chunk), max_len), PAD_ID, dtype=torch.long, device=device)
+        for row_i, (_, p_ids) in enumerate(chunk):
+            prompt_t[row_i, : len(p_ids)] = torch.tensor(p_ids, dtype=torch.long, device=device)
+        lengths_t = torch.tensor(lens, dtype=torch.long, device=device)
+
+        with amp_ctx:
+            full_ids, conf_tensor = model.generate_cached(
+                prompt_t,
+                lengths_t,
+                min_prompt_len=min_len,
+                max_new_bytes=max_new_bytes,
+            )
+
+        full_cpu = full_ids.detach().cpu().tolist()
+        conf_cpu = conf_tensor.detach().cpu().tolist()
+        for row_i, (orig_idx, p_ids) in enumerate(chunk):
+            gen_ids = full_cpu[row_i][len(p_ids) - 1 :]
+            think_text, json_text = tokenizer.extract_json_payload(gen_ids)
+            parsed: dict[str, str] | None = None
+            json_valid = False
+            try:
+                candidate = json.loads(json_text)
+                if isinstance(candidate, dict):
+                    parsed = {k: str(candidate.get(k, "")) for k in CANONICAL_KEYS}
+                    json_valid = all(k in candidate for k in CANONICAL_KEYS)
+            except Exception:
+                parsed = None
+                json_valid = False
+            results[orig_idx] = {
+                "fields": parsed or {k: "" for k in CANONICAL_KEYS},
+                "raw_json": json_text,
+                "json_valid": json_valid,
+                "think_trace": think_text,
+                "thinking_mode": "fast_direct",
+                "confidence": round(float(conf_cpu[row_i]), 4),
+                "arch_hash": model.arch_hash,
+            }
+    return results
 
 
 def main() -> None:
