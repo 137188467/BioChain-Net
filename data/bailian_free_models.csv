@@ -1,10 +1,8 @@
 ﻿model_code,model_type,quota_raw,remaining,total,quota_unit,expiry_date,expiry_note,status,free_tier_only
 gui-plus,大语言模型,剩 1M / 共 1M,1000000,1000000,tokens,2027/03/01,剩余 82 天,已开启,否
-qwen4-max,大语言模型,剩 1M / 共 1M,1000000,1000000,tokens,2027/03/01,剩余 82 天,已开启,否
 qwen-mt-lite,大语言模型,剩 1M / 共 1M,1000000,1000000,tokens,2027/03/01,剩余 82 天,已开启,否
 qwen3.7-plus,大语言模型,剩 1M / 共 1M,1000000,1000000,tokens,2027/03/01,剩余 82 天,已开启,否
 tongyi-intent-detect-v3,大语言模型,剩 1M / 共 1M,1000000,1000000,tokens,2027/03/01,剩余 82 天,已开启,否
-decision-model,大语言模型,剩 1M / 共 1M,1000000,1000000,tokens,2027/03/01,剩余 82 天,已开启,否
 qwen3-vl-plus,大语言模型,剩 1M / 共 1M,1000000,1000000,tokens,2027/03/01,剩余 82 天,已开启,否
 qwen-mt-flash,大语言模型,剩 1M / 共 1M,1000000,1000000,tokens,2027/03/01,剩余 82 天,已开启,否
 tongyi-xiaomi-analysis-flash,大语言模型,剩 1M / 共 1M,1000000,1000000,tokens,2027/03/01,剩余 82 天,已开启,否
