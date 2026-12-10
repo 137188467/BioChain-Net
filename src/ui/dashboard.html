@@ -47,6 +47,14 @@
   .scroll{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:10px;}
   #liveOut{white-space:pre-wrap;background:#131a2a;border:1px solid var(--line);border-radius:8px;padding:12px;font-size:13px;min-height:60px;margin-top:10px;font-family:Consolas,monospace;}
   .muted{color:var(--mut);}
+  .arch-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media(max-width:900px){.arch-grid{grid-template-columns:1fr;}}
+  .arch-title{font-size:13px;font-weight:600;color:var(--acc);margin:4px 0 8px;}
+  .stage{background:#131a2a;border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:2px 0;}
+  .stage b{display:block;font-size:13px;color:var(--fg);}
+  .stage span{font-size:11px;color:var(--mut);line-height:1.5;}
+  .stage.out{border-color:var(--ok);}
+  .arrow{text-align:center;color:var(--acc);font-size:14px;line-height:1.3;}
 </style>
 </head>
 <body>
@@ -65,6 +73,48 @@
     <div>
       <h2>训练情况</h2>
       <div id="trainPanel" class="card"><span class="muted">加载中…</span></div>
+    </div>
+  </div>
+
+  <h2>系统工程原理图（当前实现）</h2>
+  <div class="card">
+    <div class="arch-grid">
+      <div>
+        <div class="arch-title">推理路径：raw 字符 → 结构化 JSON</div>
+        <div class="stage"><b>1 原始文本</b><span>raw 字符直入：繁/全角/emoji/生僻字，无规则归一化、无规则特征前端</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>2 可学习字符嵌入</b><span>CharEmbedding 64 维 · 端到端梯度 · 繁简/全角同表自学</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>3 类脑脉冲内核</b><span>慢权重(赫布 Top-K 分块稀疏) + 快权重(STP) + 指令门控扩散 + k-WTA 侧抑制 + 不应期</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>4 每位置网络状态</b><span>92 维 = 嵌入 64 + 7 槽位脉冲电位/字符→槽位/左右邻接权重 28</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>5 BiLSTM 长程编码</b><span>hidden 64 双向 · 建模地址长 span 边界</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>6 七槽位独立 BIO + CRF</b><span>姓名/电话/省/市/区县/街道/详细 · 独立 O/B/I + 独立 CRF · 逐槽位损失加权(地址×3 街道×1.5)</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>7 Viterbi 逐槽位解码</b><span>各槽位取最长 B-I 连续段 → raw span（直辖市省=市同 span 多标签）</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage out"><b>8 JSON 契约输出</b><span>7 字段 raw 原文正字法（含可选乡级街道）· 不渲染</span></div>
+      </div>
+      <div>
+        <div class="arch-title">训练回路：监督 + 类脑局部学习</div>
+        <div class="stage"><b>金标 span</b><span>规范简体 · 缺失字段空串 · 错别字类金标为正确字</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>正字法对齐（工具层）</b><span>规范流(全角→半角/繁→简) + 精确 rfind → 定位 raw 字符位置</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>逐槽位 BIO 标签</b><span>槽位间互不覆盖 · 一位置可属多槽位</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>CRF NLL（逐槽位加权）</b><span>反向传播 → 更新 嵌入 + BiLSTM + CRF（Adam + 轻正则 + lr 衰减）</span></div>
+        <div class="arrow">↺</div>
+        <div class="stage"><b>赫布在线学习</b><span>字符共现→慢权重 · 监督 span→槽位突触 · 资格迹软上限</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>睡眠期提炼（离线）</b><span>跨步捷径发现 + 三级安全修剪（噪音删/积木降/否定加锁）</span></div>
+        <div class="arch-title" style="margin-top:14px">硬件抽象 / 评测度量</div>
+        <div class="stage"><b>DeviceManager</b><span>CPU 默认 · ROCm/NPU/DirectML 自动探测 · 分块稀疏控显存</span></div>
+        <div class="arrow">↓</div>
+        <div class="stage"><b>评测度量（工具层）</b><span>字符等价 normalize(pred)==normalize(gold) · 仪表盘固定 8766</span></div>
+      </div>
     </div>
   </div>
 
