@@ -24,7 +24,8 @@ class SequenceTagger:
     def __init__(self, feat_dim: int = 88, hidden: int = 64, num_slots: int = 6,
                  device: Optional[torch.device] = None, lr: float = 1e-3,
                  use_crf: bool = True, weight_decay: float = 1e-5,
-                 dropout: float = 0.1, accum_steps: int = 1, scheme: str = "io") -> None:
+                 dropout: float = 0.1, accum_steps: int = 1, scheme: str = "io",
+                 slot_weights: Optional[List[float]] = None) -> None:
         self.feat_dim = feat_dim
         self.hidden = hidden
         self.num_slots = num_slots
@@ -39,6 +40,8 @@ class SequenceTagger:
         self.accum_steps = max(1, accum_steps)
         self.training = True
         self._accum = 0
+        self.slot_weights = torch.tensor(slot_weights if slot_weights else [1.0] * num_slots,
+                                         dtype=torch.float32, device=self.device)
         suffix = {"bio": "_bio", "bio_per_slot": "_per_slot"}.get(scheme, "")
         self.arch = ("bilstm_crf" if use_crf else "bilstm") + suffix
 
@@ -118,26 +121,26 @@ class SequenceTagger:
     # ---- 逐槽位独立 CRF（bio_per_slot）----
     def _forward_alg_ps(self, emissions: torch.Tensor) -> torch.Tensor:
         n = emissions.shape[0]
-        total = torch.zeros((), device=self.device)
+        parts = []
         for s in range(self.num_slots):
             e = emissions[:, s, :]
             alpha = self.start_trans[s] + e[0]
             for t in range(1, n):
                 alpha = torch.logsumexp(alpha.unsqueeze(1) + self.transitions[s], dim=0) + e[t]
-            total = total + torch.logsumexp(alpha + self.end_trans[s], dim=0)
-        return total
+            parts.append(torch.logsumexp(alpha + self.end_trans[s], dim=0))
+        return torch.stack(parts)
 
     def _score_ps(self, emissions: torch.Tensor, tags: torch.Tensor) -> torch.Tensor:
         n = emissions.shape[0]
-        total = torch.zeros((), device=self.device)
+        parts = []
         for s in range(self.num_slots):
             e = emissions[:, s, :]
             ts = tags[:, s]
             sc = self.start_trans[s, ts[0]] + e[0, ts[0]]
             for t in range(1, n):
                 sc = sc + self.transitions[s, ts[t - 1], ts[t]] + e[t, ts[t]]
-            total = total + sc + self.end_trans[s, ts[-1]]
-        return total
+            parts.append(sc + self.end_trans[s, ts[-1]])
+        return torch.stack(parts)
 
     def _viterbi_ps(self, emissions: torch.Tensor) -> List[List[int]]:
         n = emissions.shape[0]
@@ -166,7 +169,7 @@ class SequenceTagger:
         emissions = self._emissions(features)
         tags = torch.tensor(labels, dtype=torch.long, device=self.device)
         if self.per_slot:
-            loss = self._forward_alg_ps(emissions) - self._score_ps(emissions, tags)
+            loss = (self.slot_weights * (self._forward_alg_ps(emissions) - self._score_ps(emissions, tags))).sum()
         elif self.use_crf:
             loss = self._forward_alg(emissions) - self._score(emissions, tags)
         else:

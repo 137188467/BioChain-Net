@@ -58,7 +58,8 @@ class RecipientExtractionTask(BaseTaskAdapter):
         # 纯神经序列标注头（BiLSTM+CRF）：嵌入 + 脉冲电位，无规则特征，建模地址长 span
         self._slot_order = ["recipient_name", "phone", "province", "city", "district", "street", "detail_address"]
         self.head = SequenceTagger(feat_dim=len(self._slot_order) * 4 + 64, hidden=64,
-                                   num_slots=len(self._slot_order), use_crf=True, scheme="bio_per_slot")
+                                   num_slots=len(self._slot_order), use_crf=True, scheme="bio_per_slot",
+                                   slot_weights=[1.0, 1.0, 1.0, 1.0, 1.0, 1.5, 3.0])
         self.embedding = None
 
     def register_schema(self, vocab: CharVocab) -> None:
