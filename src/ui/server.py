@@ -28,6 +28,7 @@ def get_runtime() -> BioChainRuntime:
     global _runtime
     if _runtime is None:
         rt = BioChainRuntime(default_task="recipient_extraction", force_backend="cpu")
+        aug = ROOT / "checkpoints" / "biochain_aug.pt"
         street_w6 = ROOT / "checkpoints" / "biochain_street_w6.pt"
         mlp_v3 = ROOT / "checkpoints" / "biochain_mlp_v3.pt"
         mlp_small = ROOT / "checkpoints" / "biochain_mlp_small.pt"
@@ -35,7 +36,9 @@ def get_runtime() -> BioChainRuntime:
         neural = ROOT / "checkpoints" / "biochain_neural.pt"
         consolidated = ROOT / "checkpoints" / "biochain_consolidated.pt"
         awake = ROOT / "checkpoints" / "biochain_awake.pt"
-        if street_w6.exists():
+        if aug.exists():
+            rt.load_checkpoint(aug)
+        elif street_w6.exists():
             rt.load_checkpoint(street_w6)
         elif mlp_v3.exists():
             rt.load_checkpoint(mlp_v3)
