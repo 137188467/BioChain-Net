@@ -1,6 +1,6 @@
 """识别结果可视化本地服务（标准库 http.server，无第三方 Web 框架依赖）。
 
-启动：python -m src.ui.server [--port 8765] [--results data/eval_10k/results.json]
+启动：python -m src.ui.server [--port 8766] [--results data/eval_10k/results.json]
 提供：仪表盘页面、评测结果 JSON、实时推理 API（POST /api/infer）。
 """
 

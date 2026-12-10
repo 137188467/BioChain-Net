@@ -145,7 +145,7 @@
 * **插件化任务适配层（`src/tasks/`）：** 新业务接入只需继承 `BaseTaskAdapter`（或直接使用零样板声明式 `GenericRegexSlotTask`），声明该领域的特征触发器、目标槽位与脉冲电位解码器，即可直接复用赫布在线学习、k-WTA 脉冲扩散、快慢双轨回退及睡眠期三级安全修剪。
 
 ```text
-biochain-net/
+BioChain-Net/
 ├── configs/
 │   ├── hardware.yaml            # NPU / ROCm / DirectML / CPU 后端与显存分块配置
 │   └── network.yaml             # 三层维度、阈值、快慢权重衰减与修剪超参
@@ -153,29 +153,48 @@ biochain-net/
 │   ├── hardware/
 │   │   └── device_manager.py    # 统一硬件探测、张量迁移与跨后端稀疏算子封装
 │   ├── features/
-│   │   ├── char_vocab.py        # 动态可扩展特征/概念注册表、微柱与缓冲槽管理器
-│   │   └── feature_extractor.py # 笔画复杂度、字频、生僻字、数字、角色/否定特征提取
+│   │   ├── char_vocab.py        # 动态特征/概念注册表、多细胞微柱、新知缓冲槽与固有兴奋度
+│   │   ├── feature_extractor.py # 可学习特征层：数字/字频/生僻字/姓氏/区划后缀/角色/否定
+│   │   ├── learnable_lexicon.py # 可学习词表（先验种子→权重，阈值激活，监督改写+用进废退）
+│   │   ├── admin_divisions.py   # 全国省市区权威词典（含港澳台、县级市补全）
+│   │   └── text_normalizer.py   # 全角→半角、emoji/符号清洗、繁简归一（可选 OpenCC）
 │   ├── core/
-│   │   ├── slow_memory.py       # 长期慢权重分块稀疏矩阵、时间资格迹与赫布更新
-│   │   ├── fast_memory.py       # 单句短时快权重（STP）与局部位置偏置
-│   │   ├── hierarchy_net.py     # 领域无关三层网络前向预激活与多任务插件挂载
-│   │   └── pulse_engine.py      # 通用指令门控脉冲扩散、Top-K 侧抑制、不应期与双轨回退
+│   │   ├── slow_memory.py       # 长期慢权重分块稀疏邻接表、资格迹与赫布更新、边生命周期
+│   │   ├── fast_memory.py       # 单句短时快权重（STP）与局部位置绑定
+│   │   ├── hierarchy_net.py     # 三层前向预激活、否定门控、多任务插件挂载
+│   │   ├── pulse_engine.py      # 指令门控脉冲扩散、k-WTA 侧抑制、不应期与快慢双轨回退
+│   │   └── tagging_head.py      # 纯神经字符级槽位标注头（MLP 读出，最长同标签段解码）
 │   ├── tasks/
-│   │   ├── base_task.py         # 下游应用扩展基类 BaseTaskAdapter、TaskRegistry 与声明式模板
-│   │   └── recipient_task.py    # 中文快递收件人信息结构化提取任务插件
+│   │   ├── base_task.py         # BaseTaskAdapter / TaskRegistry / 声明式 GenericRegexSlotTask
+│   │   └── recipient_task.py    # 收件人结构化提取插件（纯神经决策层）
 │   ├── consolidation/
 │   │   ├── shortcut_finder.py   # 多路径统计与跨步捷径生成
 │   │   └── safe_pruner.py       # 全局引用计数、反例校验与三级安全修剪
-│   └── pipeline/
-│       ├── runtime.py           # 通用多任务网络装配、评测与检查点持久化引擎
-│       ├── train_online.py      # 清醒期批量/流式在线训练入口
-│       ├── sleep_cycle.py       # 睡眠期离线整理与安全修剪入口
-│       └── extract_recipient.py # 收件人结构化 JSON 推理接口
+│   ├── data_gen/
+│   │   ├── messy_generator.py   # 13 类噪声 × 34 省合成语料生成器
+│   │   └── llm_data_generator.py# 百炼免费模型语料扩量（标准库 urllib）
+│   ├── pipeline/
+│   │   ├── runtime.py           # 多任务装配、在线训练、睡眠提炼、评测与检查点持久化
+│   │   ├── train_neural.py      # 纯神经训练 + 评测入口（主线）
+│   │   ├── eval_messy.py        # 万条不规范语料按噪声/地区分桶评测
+│   │   ├── train_online.py      # 清醒期批量/流式在线训练入口
+│   │   ├── sleep_cycle.py       # 睡眠期离线整理与安全修剪入口
+│   │   └── extract_recipient.py # 收件人结构化 JSON 推理接口
+│   └── ui/
+│       ├── server.py            # 本地仪表盘服务（标准库 http.server，固定端口 8766）
+│       └── dashboard.html       # 指标卡/分桶表/样本探查/实时识别
 ├── data/
-│   ├── train_corpus/            # 通用中文语料与收件人混合训练语料
-│   └── eval_edge_cases/         # 边界测试集（生僻名、寄收混淆、改址否定、粘连口语）
-└── tests/
-    └── test_hardware_and_net.py # 硬件算子、M1-M4 全流程验收及跨领域新任务扩展测试
+│   ├── admin/                   # 全国省市区权威参考数据
+│   ├── train_corpus/            # 训练语料（recipient_train / train_neural_8k）
+│   ├── eval_10k/                # 万条测试集与评测结果（结果文件 gitignore）
+│   ├── eval_edge_cases/         # 边界测试集（生僻名/寄收混淆/改址否定/粘连口语）
+│   ├── llm_gen/                 # 百炼 LLM 扩量语料（另存不覆盖）
+│   └── api_config.json          # API 密钥与端点（gitignore，切勿提交）
+├── checkpoints/                 # 模型检查点（gitignore）
+├── tests/
+│   └── test_hardware_and_net.py # 硬件算子、M1-M4 验收及跨领域新任务扩展测试
+├── biochain_net.md              # 研发设计文档
+└── requirements.txt
 ```
 
 ---
@@ -471,7 +490,7 @@ E 项修复触及本项目核心立意——**类脑学习 vs 硬编码规则**�
 `src/ui/server.py` + `dashboard.html`（标准库 http.server，无第三方 Web 依赖）提供本地仪表盘：
 
 ```bash
-.venv\Scripts\python -m src.ui.server --port 8765   # 打开 http://127.0.0.1:8765
+.venv\Scripts\python -m src.ui.server --port 8766   # 打开 http://127.0.0.1:8766
 ```
 
 界面含：总体指标卡、字段级准确率条形图、13 类噪声与 34 地区分桶表、**样本明细探查**（按类别/地区/正误筛选 + 文本搜索，金标与预测逐字段对照、错误高亮）、**实时识别测试**（任意不规范文本→结构化 JSON）。评测结果由 `src/pipeline/eval_messy.py` 导出 `data/eval_10k/results.json` 供界面加载。
