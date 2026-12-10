@@ -1,0 +1,1 @@
+{"running": false, "phase": "done", "epochs": 4, "samples": 786, "head_loss": 0.3689, "epoch": 4, "step": 3144, "head_step": 3144, "elapsed_ms": 364610.1, "total_steps": 3144, "head_total": 3144, "active_synapses": 37430, "updated_at": 1796834422.6114514}

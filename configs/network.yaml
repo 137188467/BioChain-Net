@@ -1,0 +1,34 @@
+# BioChain-Net 三层类脑脉冲联想网络与睡眠提炼超参配置
+
+partitions:
+  feature_capacity: 64         # 底层特征神经元槽位数 [0, 64)
+  concept_capacity: 64         # 高层概念与语法槽位节点数 [64, 128)
+  microcolumn_cells: 4         # 高频共享功能字的多细胞微柱宽度
+  new_char_buffer_size: 512    # 未知字符临时缓冲槽位数
+  promotion_min_count: 3       # 缓冲槽神经元转正所需累计激活阈值
+
+awake_learning:
+  intrinsic_alpha: 0.35        # 固有兴奋度对数增长系数: w = 1 + alpha * ln(1 + c_i)
+  trace_gamma: 0.72            # 时间资格迹衰减因子: e(t) = gamma * e(t-1) + s(t)
+  hebb_lr: 0.22                # 赫布突触强化学习率 eta
+  supervised_lr: 0.38          # 三因子槽位锚定调制学习率
+  w_max: 2.0                   # 慢权重软上限 W_max
+
+pulse_inference:
+  preactivation_boost: 1.45    # 阶段一优先激活子图增益
+  fast_weight_adjacent: 1.35   # 阶段一短时快权重相邻有向连接强度 (t -> t+1)
+  fast_weight_skip: 0.50       # 短时快权重跨一字连接强度 (t -> t+2)
+  kwta_k: 12                   # 阶段二每步 k-WTA 侧抑制保留放电节点数
+  firing_threshold: 0.42       # 默认脉冲放电膜电位阈值
+  gate_threshold_delta: 0.18   # 指令门控对目标槽位通路的阈值下调量
+  refractory_steps: 4          # 已输出神经元不应期步数
+  max_pulse_steps: 14          # 单槽位最大脉冲扩散步数
+  slow_fallback_threshold: 0.68 # 触发慢思考回退的置信度阈值
+
+sleep_consolidation:
+  shortcut_min_support: 2      # 触发跨步捷径生成的最小共现路径支持度
+  shortcut_init_weight: 0.88   # 新建捷径初始慢权重
+  low_priority_scale: 0.35     # 高复用中间积木在快思考模式下的竞争衰减系数
+  noise_reuse_threshold: 0.15  # 纯噪音边判定的全局复用率上限
+  eval_drop_tolerance: 0.01    # 安全修剪允许的验证集最大误差波动
+  ltd_decay_factor: 0.40       # 反例压力校验失败时的长时程抑制(LTD)衰减比

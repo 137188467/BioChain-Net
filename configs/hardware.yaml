@@ -1,0 +1,24 @@
+# BioChain-Net 硬件加速与分块显存配置
+# 适配目标：昇腾 NPU (Ascend CANN) / AMD ROCm (含 Radeon 8060S gfx1151) / DirectML / 多核 CPU
+
+device:
+  # 自动探测优先级：npu -> rocm -> cuda -> directml -> cpu
+  priority:
+    - npu
+    - rocm
+    - cuda
+    - directml
+    - cpu
+  preferred_device_index: 0
+  # 本机 AMD Ryzen AI MAX+ 392 为 12 核 24 线程，CPU 兜底时推荐绑定 12 个物理核心线程以降低同步开销
+  cpu_threads: 12
+  dtype: float32
+
+memory:
+  # 预分配神经元分块粒度（规避 O(N^2) 动态稠密矩阵重分配）
+  # Radeon 8060S 具备 16.00 GB 专用 UMA 显存，4096 分块 + Top-64 稀疏邻接下单块仅约 2 MB
+  block_size: 4096
+  initial_blocks: 1
+  max_blocks: 25
+  top_k_synapses: 64
+  vram_soft_limit_mb: 12288

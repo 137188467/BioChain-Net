@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+checkpoints/
+
+# API 密钥与凭证（切勿提交）
+data/api_config.json
+data/bailian-apiKey-*.csv
+
+# GPU 离线轮子（~1.4GB 大文件，勿提交；保留下载脚本与清单）
+wheels_gpu/*.whl
+wheels_gpu/*.tar.gz
+
+# 本地备份
+backups/
+
+# 可重跑的评估输出（保留输入语料 messy_recipient_10k.jsonl）
+data/eval_10k/results*.json
+data/eval_10k/*.png
