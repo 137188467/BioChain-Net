@@ -76,7 +76,7 @@ class FeatureExtractor:
     def __init__(self, lexicon: Optional[LearnableLexicon] = None) -> None:
         self.dynamic_char_freq: Dict[str, int] = {}
         self.lexicon = lexicon if lexicon is not None else LearnableLexicon()
-        self.pure_mode = False
+        self.pure_mode = True
 
     def observe_corpus_text(self, text: str) -> None:
         """在线统计字频（可学习统计量），辅助区分高频常字与低频生僻字."""

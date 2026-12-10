@@ -22,7 +22,7 @@ FIELDS = ("recipient_name", "phone", "province", "city", "district", "street", "
 
 def evaluate(data_path: str, train_count: int, train_seed: int, epochs: int,
              limit: int, out_path: str, ckpt: str = "") -> Dict[str, Any]:
-    rt = BioChainRuntime(default_task="recipient_extraction")
+    rt = BioChainRuntime(default_task="recipient_extraction", force_backend="cpu")
     if ckpt:
         rt.load_checkpoint(ckpt)
         train_ms = 0.0

@@ -3,53 +3,75 @@
 > 一种区别于纯反向传播大模型的**类脑局部学习 + 脉冲推理**架构：模拟神经元激活、突触可塑性、语义预激活与突触修剪，支持持续生长与知识提炼。
 > **中文快递收件人信息结构化提取**只是验证场景，核心是类脑网络本身。
 
-**核心立意（不可妥协）：** 识别决策层（字段切分）必须由网络激活与学习到的突触权重驱动，**禁止用正则表达式或硬编码词表做切分决策**。词表 / 行政区划仅作为 `innate_priors` 先验注入网络。底层预处理（繁简归一、emoji 清洗）与语料生成工具允许用规则，决策层不行——宁可短期精度低，也要守住纯神经立意。
+**核心立意（不可妥协）：端到端纯神经。** 原始字符（raw，含繁体/全角/emoji/生僻字）**直接进网络**，结构化字段**由网络直接输出 raw span**。表示与决策路径中**不得有正则、硬编码关键词、词典匹配或规则特征前端**；词表/区划仅作**可消融先验**。正字法映射只允许存在于两处工具层：训练金标对齐、评测等价度量——不作用于网络输入/输出。宁可短期精度低，也要守住纯神经立意。
 
 ---
 
 ## 当前状态（如实记录，2026-12-10）
 
-纯神经决策层已移除全部正则 / 词表解码，替换为可学习字符级槽位标注头 `SlotTaggingHead`（现为单隐层 MLP）。当前能力边界如下，**均为实机实测、非设计预估**：
+决策层为**逐槽位独立多标签 BiLSTM + CRF** 序列标注头（`bio_per_slot`），输入仅「可学习字符嵌入 + 脉冲电位」，无规则特征。7 个槽位：姓名 / 电话 / 省 / 市 / 区县 / **街道（乡级行政单位，可选）** / 详细地址。
 
-| 阶段 | 训练规模 | 字段级准确率 | 整句通过率 | 详细地址 |
-| :--- | :--- | :--- | :--- | :--- |
-| 纯神经基线（线性头） | 8,000 × 1 轮 | 54.0% | 0.0% | 0.0% |
-| MLP 小批 + 同分布留出验证 | 431 × 3 轮 | **60.2%** | 9.7% | 31.7% |
-| MLP 全量重训 v3 | 786 × 4 轮 | 58.3% | 7.3% | — |
+**最佳模型 `biochain_street_w6.pt`**（351 训 × 6 轮，逐槽位损失加权，彻底 raw / 纯神经 / 零先验），在 149 条同分布留出 `test_street` 上实测：
 
-- **结论：** 扩量 + 加轮未带来提升，瓶颈在**神经特征 / 头容量与地址边界表达**，而非数据量。提升路径是增强特征与头容量，**而非回退正则**。
-- 姓名 / 电话已具相当神经判别力（基线即 83.7% / 87.4%）；**长 span、高多样性的详细地址边界**与整句通过率是当前最大短板。
-- 早期规则版曾在 12,000 条上达字段 97.6% / 整句 91.1%，但**违反纯神经立意，已整体移除**，其成绩不代表网络能力。
-- 最近一次训练状态见 [`data/training_progress.json`](data/training_progress.json)：`done`，786 样本 × 4 轮，3,144 头步，活跃突触 37,430。
+| 字段级 | 整句 | 姓名 | 电话 | 省 | 市 | 区县 | 街道 | 详细地址 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **85.7%** | **51.7%** | 81.2 | 95.3 | 85.2 | 79.2 | 86.6 | 92.6 | 79.9 |
 
-完整设计、算法推导、缺陷修复闭环与万条实测详见 **[研发设计文档 `biochain_net.md`](biochain_net.md)**。
+**演进与关键修复（均实测）：**
+
+| 阶段 | 字段 | 整句 | 说明 |
+| :--- | :--- | :--- | :--- |
+| 线性头基线 | 54.0% | 0% | 24 维线性读出，地址 0% |
+| MLP + 规则特征 | 58–60% | 7–10% | 含规则前端（已移除） |
+| 彻底 raw + MLP | 76.9% | 25% | 去规则前端，可学习嵌入 |
+| 逐槽位多标签（修复直辖市） | 80.6% | 34.3% | 省=市共享 span，省 52→84% |
+| **逐槽位加权 + 6 轮** | **85.7%** | **51.7%** | 攻克地址 O 偏置空检，地址 52→80% |
+
+- **直辖市修复**：省=市（如「北京市」）共享一个 span，统一单标签会互相覆盖；逐槽位独立多标签让同一位置同时归省与市，standard 类省 0/16 → 16/16。
+- **金标对齐修复**：正字法规范流 + 精确 `rfind`（非贪心子序列），修复电话数字被误配到地址门牌（电话 14.8 → 97.3%）。
+- **逐槽位损失加权**（地址 ×3、街道 ×1.5）攻克地址槽位 O 偏置/整段空检（空检 48 → 19）。
+- 早期规则版曾在 12,000 条达字段 97.6% / 整句 91.1%，**违反纯神经立意已整体移除**，其成绩不代表网络能力。
+- **扩量 plateau 已证实**：稳定训练下加数据无显著收益，瓶颈在边界建模与覆盖，非数据量。
+
+完整设计、算法推导与实测详见 **[研发设计文档 `biochain_net.md`](biochain_net.md)**。
 
 ---
 
 ## 核心特性
 
+- **端到端纯神经**：raw 字符 → 可学习字符嵌入 → 类脑脉冲动力学 → 逐槽位 BiLSTM+CRF → raw 字段 span。无规则特征前端、无输入归一化。
 - **三层层级抽象 + 双权重存储**：特征层 / 字符·微柱层 / 概念·语法链层；长期慢权重（赫布）+ 短时快权重（STP）。
-- **两阶段脉冲推理**：输入阈下预激活构建优先子图 → 指令门控 + k-WTA 侧抑制扩散 → 不应期防死循环 → 下行原序还原；低置信触发慢思考双轨回退。
-- **睡眠期知识提炼**：多路径跨步捷径发现 + 三级安全修剪（噪音边删除 / 高复用积木降级 / 否定门控边加锁），修剪前强制反例回归校验。
-- **纯神经可学习解码头**：24 维神经特征 → MLP（88→64→7）softmax 读出六槽位边界，监督交叉熵训练，随检查点持久化。
-- **领域无关内核 + 插件化任务**：`src/tasks/` 继承 `BaseTaskAdapter` 或零样板 `GenericRegexSlotTask` 即可挂载新领域（医疗、票据、工单…），共享词表与否定门控记忆。
-- **统一硬件抽象**：`DeviceManager` 自动探测 NPU → ROCm → CUDA → DirectML → CPU，上层网络与任务代码零改动。
-- **全国行政区划覆盖**：34 省级（含港澳台）/ 350 市 / 3027 区县 / 3086 个三级组合。
-- **本地可视化仪表盘**：标准库 `http.server`，无第三方 Web 依赖；指标卡、字段 / 噪声 / 地区分桶、样本明细探查、实时识别测试。
+- **两阶段脉冲推理**：预激活优先子图 → 指令门控 + k-WTA 侧抑制扩散 → 不应期防死循环；低置信触发慢思考双轨回退。
+- **逐槽位独立多标签解码**：7 槽位各自 O/B/I + 独立 CRF，一个位置可属多槽位（直辖市省=市）；逐槽位损失加权抗 O 偏置。
+- **睡眠期知识提炼**：多路径跨步捷径发现 + 三级安全修剪（噪音删除 / 积木降级 / 否定门控加锁），修剪前反例回归校验。
+- **领域无关内核 + 插件化任务**：`src/tasks/` 继承 `BaseTaskAdapter` 挂载新领域，共享词表与门控记忆。
+- **统一硬件抽象**：`DeviceManager` 自动探测 NPU → ROCm → CUDA → DirectML → CPU；训练/评测默认 CPU（GPU 同步开销主导，并不更快）。
+- **全国行政区划覆盖**：34 省级（含港澳台）/ 350 市 / 3027 区县。
+- **本地可视化仪表盘**：标准库 `http.server`，固定端口 8766；指标卡、字段/噪声分桶、样本探查、实时识别。
 
 ---
 
 ## 架构概览
 
-| 层级 | 神经元类型 | 职责 | 权重 |
-| :--- | :--- | :--- | :--- |
-| 底层 · 特征层 | 笔画复杂度、偏旁、字频、数字 / 符号、姓氏、区划后缀、可学习词表先验 | 为所有字符（含生僻字）打并行特征标签 | 静态先验 + 无监督统计 |
-| 中层 · 字符 / 微柱层 | 具体汉字神经元（高频字扩展为多细胞微柱） | 承载原始字符、高频共现连接、句内相邻顺序 | 长期慢权重 + 短时快权重 |
-| 高层 · 概念 / 语法链层 | `[人名槽位]` `[电话槽位]` `[省市区]` `[否定门控]` 等 | 跨实例提炼的永久思维链，承接脉冲推理并下行还原 | 长期慢权重（睡眠期提炼 / 修剪） |
+```
+raw 字符
+ → 可学习字符嵌入（繁/全角/emoji/生僻字同表，数据自学）
+ → 类脑脉冲动力学（慢赫布 Top-K + 快 STP + 门控扩散 + k-WTA + 不应期）
+ → 每位置网络状态（嵌入 + 各槽位脉冲电位 + 邻接权重）
+ → BiLSTM 长程上下文编码
+ → 7 槽位独立 O/B/I + 独立 CRF（逐槽位损失加权）
+ → Viterbi 逐槽位解码 → 各字段最长 B-I 段 → raw span → JSON
+```
 
-- **清醒期**：字符激活累加 → 饱和对数固有兴奋度；时间资格迹 + 软上限赫布共现更新；底层特征自下而上桥接；未知字符先入缓冲槽再转正，避免灾难性遗忘。
-- **推理**：预激活子图 + 快权重焊通陌生实体（生僻名 / 随机手机号）→ 门控调度槽位 → k-WTA 受限扩散 → 抽象层合龙下行回填 → 不应期停机。
-- **睡眠期**：捷径组块化缩短推理步数；被跳过连接按全局引用计数与反例消融分级处理，否定门控边经校验自动加锁保护。
+| 层级 | 职责 | 权重 |
+| :--- | :--- | :--- |
+| 底层 · 特征层 | 纯神经模式下仅字符身份 + 结构标点；规则特征已退出输入路径 | 可学习嵌入 |
+| 中层 · 字符 / 微柱层 | 承载原始字符、高频共现、句内相邻顺序 | 长期慢权重 + 短时快权重 |
+| 高层 · 概念 / 语法链层 | 7 槽位门控 + 否定门控，承接脉冲推理 | 长期慢权重（睡眠期提炼/修剪） |
+
+- **清醒期**：字符激活累加 → 饱和对数固有兴奋度；资格迹 + 软上限赫布共现；监督 span→槽位强化；未知字符缓冲槽转正。
+- **训练**：赫布在线 + 标注头监督（CRF NLL，逐槽位加权），梯度端到端回传嵌入+头；种子 + 轻正则（dropout 0.1 / wd 1e-5）+ lr 衰减稳定可复现。
+- **睡眠期**：捷径组块化缩短步数；被跳过连接按引用计数与反例消融分级，否定门控边自动加锁。
 
 ---
 
@@ -57,10 +79,9 @@
 
 探测优先级：`npu → rocm → cuda → directml → cpu`（见 [`configs/hardware.yaml`](configs/hardware.yaml)）。
 
-- **分块稀疏**：`block_size = 4096`、`Top-K = 64`，预分配功能分区规避 $O(N^2)$ 稠密矩阵动态扩容；10 万节点慢权重仅约 50–100 MB。
-- **算子兼容**：仅用 `matmul / topk / gather / scatter / one_hot` 等各后端高度优化的标准算子。
-- **ROCm 已验证**：本机 Radeon 8060S（`gfx1151`）+ Windows + Python 3.13 用 AMD TheRock 多架构轮子 `torch==2.15.0+rocm10.2.0`（免降级 Python），`DeviceManager` 自动绑定 `rocm`。
-- **性能如实记录**：本架构每步含大量小张量算子与 `.item()` 同步，GPU 同步开销主导，**实测并不比 CPU 快**（验收套件 GPU 8:53 vs CPU 24s）。GPU 价值在大 batch / 大矩阵与硬件立意验证；万条评测以 CPU 兜底跑速更佳。ROCm 与 CPU 稀疏传播数值一致。
+- **分块稀疏**：`block_size = 4096`、`Top-K = 64`，规避 $O(N^2)$ 稠密扩容；10 万节点慢权重约 50–100 MB。
+- **ROCm 已验证**：Radeon 8060S（`gfx1151`）+ Windows + Python 3.13 用 AMD TheRock 轮子 `torch==2.15.0+rocm10.2.0`（免降级 Python）。
+- **性能如实记录**：每步大量小张量算子与 `.item()` 同步，GPU 同步开销主导，**实测并不比 CPU 快**。训练/评测/仪表盘默认强制 CPU；GPU 价值在大 batch 与硬件立意验证。ROCm 与 CPU 稀疏传播数值一致。
 
 ---
 
@@ -72,33 +93,31 @@
 cd D:\SourceCode\BioChain-Net
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt        # torch>=2.4 / pyyaml / pytest（内核不依赖 NumPy）
-.venv\Scripts\pip install opencc                     # 可选：繁简归一；缺失则退化为恒等，仅影响繁体类样本
+.venv\Scripts\pip install opencc                     # 训练金标对齐/评测度量用繁简映射（工具层，非网络输入）
 ```
 
-- Python 3.10+（实机 3.13.15）。默认 CPU 版 PyTorch 即可跑通全部功能；装好 `torch_npu` / ROCm / `torch-directml` 后自动切换加速后端。
-- Windows GBK 控制台建议先设 `set PYTHONUTF8=1`（Git Bash 下 `export PYTHONUTF8=1`），避免中文 JSON 乱码。
-- 下文命令以 `.venv\Scripts\python` 为例；激活虚拟环境后可直接用 `python`。
+- Python 3.10+（实机 3.13.15）。Windows 建议 `set PYTHONUTF8=1`（Git Bash `export PYTHONUTF8=1`）避免中文乱码。
 
 ### 2. 纯神经训练 + 评测（当前主线）
 
 ```bash
-# 训练标注头 + 赫布权重，并在已保存测试集上如实评测；检查点 / 结果另存新文件，不覆盖旧资产
+# 逐槽位多标签头 + 赫布权重，raw 输入纯神经默认开启；检查点/结果另存不覆盖
 .venv\Scripts\python -m src.pipeline.train_neural \
-  --train data/train_corpus/train_neural_8k.jsonl \
-  --test  data/eval_10k/messy_recipient_10k.jsonl \
-  --epochs 1 --backend cpu \
-  --ckpt checkpoints/biochain_neural.pt \
-  --out  data/eval_10k/results_neural.json
+  --train data/llm_gen/train_street.jsonl \
+  --test  data/llm_gen/test_street.jsonl \
+  --epochs 6 --backend cpu --seed 42 \
+  --ckpt checkpoints/biochain_street_w6.pt \
+  --out  data/eval_10k/results_street_w6.json
+# --no-priors 做零先验消融；--accum 梯度累积（默认 1）
 ```
 
-### 3. 万条不规范语料批量评测（按噪声 / 地区分桶）
+### 3. 批量评测 + 仪表盘数据（按噪声分桶）
 
 ```bash
 .venv\Scripts\python -m src.pipeline.eval_messy \
-  --data data/eval_10k/messy_recipient_10k.jsonl \
-  --train-count 600 --epochs 2 \
+  --data data/llm_gen/test_street.jsonl \
+  --ckpt checkpoints/biochain_street_w6.pt \
   --out data/eval_10k/results.json
-# 或加载已训检查点直接评测：--ckpt checkpoints/biochain_mlp_v3.pt
 ```
 
 ### 4. 单条结构化推理
@@ -114,23 +133,15 @@ python -m venv .venv
 .venv\Scripts\python -m src.ui.server --port 8766      # 打开 http://127.0.0.1:8766
 ```
 
-> 端口固定 **8766**（用户要求，不再变动）；被占用时停占用进程而非换端口。界面加载 `data/eval_10k/results.json`，并提供 `POST /api/infer` 实时识别。
+> 端口固定 **8766**；被占用时停占用进程而非换端口。加载 `data/eval_10k/results.json` 与最新检查点，提供 `POST /api/infer` 实时识别。
 
-### 6. 验收测试
-
-```bash
-.venv\Scripts\python -m pytest tests/ -v               # M1–M4 全流程 + 跨领域任务扩展
-```
-
-### 7. 其他入口
+### 6. 验收测试与其他入口
 
 ```bash
-# 清醒期在线训练 / 睡眠期提炼（机制验证流水线，仍保留）
-.venv\Scripts\python -m src.pipeline.train_online --epochs 2
-.venv\Scripts\python -m src.pipeline.sleep_cycle
-
-# LLM 语料扩量（百炼免费模型，工作空间专属端点；密钥见 data/api_config.json，已 gitignore）
-.venv\Scripts\python -m src.data_gen.llm_data_generator --config data/api_config.json --help
+.venv\Scripts\python -m pytest tests/ -v
+.venv\Scripts\python -m src.pipeline.train_online --epochs 2     # 清醒期机制验证
+.venv\Scripts\python -m src.pipeline.sleep_cycle                 # 睡眠期提炼
+.venv\Scripts\python -m src.data_gen.llm_data_generator --config data/api_config.json --help  # LLM 语料（含街道字段）
 ```
 
 ---
@@ -140,14 +151,14 @@ python -m venv .venv
 ```python
 from src.pipeline.runtime import BioChainRuntime
 
-rt = BioChainRuntime(default_task="recipient_extraction")
-rt.train_online(rt.load_jsonl("data/train_corpus/recipient_train.jsonl"), epochs=2)
+rt = BioChainRuntime(default_task="recipient_extraction", force_backend="cpu")
+rt.train_online(rt.load_jsonl("data/llm_gen/train_street.jsonl"), epochs=6)
 res = rt.extract_recipient("请寄给…的蹇彧，电话13987654321")
 print(res.to_contract_dict())
-rt.save_checkpoint("checkpoints/biochain_awake.pt")
+rt.save_checkpoint("checkpoints/biochain_street_w6.pt")
 ```
 
-标准结构化 JSON 契约：
+标准结构化 JSON 契约（7 字段，输出为 raw 原文正字法）：
 
 ```json
 {
@@ -156,12 +167,13 @@ rt.save_checkpoint("checkpoints/biochain_awake.pt")
   "province": "广东省",
   "city": "深圳市",
   "district": "南山区",
+  "street": "粤海街道",
   "detail_address": "高新南一道科技园B座1904室",
   "confidence": { "overall": 0.92, "used_fallback_slow_path": false }
 }
 ```
 
-跨领域新任务零样板挂载（完整范例见 `tests/test_hardware_and_net.py::test_extensibility_custom_medical_task_on_same_core`）：继承 `BaseTaskAdapter` 或声明 `GenericRegexSlotTask(slot_specs=[SlotRuleSpec(...)])`，复用赫布学习、k-WTA 扩散、双轨回退与睡眠期三级修剪。
+`street` 为乡级行政街道（望京街道/镇/乡），**有则提取、无则空**；`detail_address` 为街道以下详细路名门牌。直辖市省=市同值。
 
 ---
 
@@ -169,44 +181,30 @@ rt.save_checkpoint("checkpoints/biochain_awake.pt")
 
 ```text
 BioChain-Net/
-├── configs/
-│   ├── hardware.yaml              # 后端优先级、CPU 线程、分块 / Top-K / 显存红线
-│   └── network.yaml               # 三层维度、赫布 / 脉冲 / 睡眠提炼超参
+├── configs/                       # hardware.yaml / network.yaml
 ├── src/
-│   ├── hardware/device_manager.py # 统一硬件探测、张量迁移、跨后端稀疏算子
+│   ├── hardware/device_manager.py # 统一硬件探测、跨后端稀疏算子
 │   ├── features/
-│   │   ├── char_vocab.py          # 动态特征 / 概念注册表、微柱与缓冲槽
-│   │   ├── feature_extractor.py   # 笔画 / 字频 / 生僻字 / 数字 / 角色 / 否定特征
-│   │   ├── learnable_lexicon.py   # 可学习词表（先验注入，非决策）
-│   │   ├── admin_divisions.py     # 全国省市区词典（含港澳台、县级市补全）
-│   │   └── text_normalizer.py     # 全角→半角、emoji 清洗、繁简归一（可选 OpenCC）
+│   │   ├── char_vocab.py          # 动态特征/概念注册表、微柱、缓冲槽
+│   │   ├── feature_extractor.py   # pure_mode（默认）：仅字符+结构标点，规则特征退出
+│   │   ├── learnable_lexicon.py   # 可学习词表（可消融先验）
+│   │   ├── admin_divisions.py     # 全国省市区词典（仅监督记录，非决策）
+│   │   └── text_normalizer.py     # 正字法映射（仅训练对齐/评测度量工具层）
 │   ├── core/
-│   │   ├── slow_memory.py         # 分块稀疏慢权重、资格迹、赫布更新
-│   │   ├── fast_memory.py         # 单句短时快权重（STP）与位置偏置
-│   │   ├── hierarchy_net.py       # 三层前向预激活、多任务挂载、否定门控
-│   │   ├── pulse_engine.py        # 门控脉冲扩散、k-WTA、不应期、双轨回退
-│   │   └── tagging_head.py        # 纯神经字符级槽位标注头（MLP 读出）
-│   ├── tasks/
-│   │   ├── base_task.py           # BaseTaskAdapter / TaskRegistry / 声明式模板
-│   │   └── recipient_task.py      # 收件人结构化提取任务插件
-│   ├── consolidation/
-│   │   ├── shortcut_finder.py     # 多路径统计与跨步捷径生成
-│   │   └── safe_pruner.py         # 引用计数、反例校验、三级安全修剪
-│   ├── pipeline/
-│   │   ├── runtime.py             # 多任务装配、评测、检查点持久化引擎
-│   │   ├── train_neural.py        # 纯神经训练 + 评测入口（主线）
-│   │   ├── eval_messy.py          # 万条不规范语料分桶评测
-│   │   ├── extract_recipient.py   # 单条结构化 JSON 推理接口
-│   │   ├── train_online.py        # 清醒期在线训练
-│   │   └── sleep_cycle.py         # 睡眠期提炼与安全修剪
-│   ├── data_gen/
-│   │   ├── messy_generator.py     # 13 类噪声 × 34 省合成语料生成器
-│   │   └── llm_data_generator.py  # 百炼免费模型语料扩量（stdlib urllib）
-│   └── ui/
-│       ├── server.py              # 本地仪表盘服务（固定端口 8766）
-│       └── dashboard.html         # 指标 / 分桶 / 样本探查 / 实时识别
+│   │   ├── slow_memory.py         # 分块稀疏慢权重、资格迹、赫布
+│   │   ├── fast_memory.py         # 单句短时快权重（STP）
+│   │   ├── hierarchy_net.py       # 三层预激活、多任务挂载、否定门控
+│   │   ├── pulse_engine.py        # 门控扩散、k-WTA、不应期、双轨回退
+│   │   ├── char_embedding.py      # 可学习字符嵌入（端到端梯度）
+│   │   ├── tagging_head.py        # 金标对齐/IO/BIO/逐槽位标签与解码工具
+│   │   └── sequence_tagger.py     # BiLSTM+CRF 序列标注头（io/bio/bio_per_slot）
+│   ├── tasks/                     # base_task.py / recipient_task.py（7 槽位）
+│   ├── consolidation/             # shortcut_finder.py / safe_pruner.py
+│   ├── pipeline/                  # runtime / train_neural / eval_messy / extract_recipient / train_online / sleep_cycle
+│   ├── data_gen/                  # messy_generator.py / llm_data_generator.py（含街道字段）
+│   └── ui/                        # server.py（8766）/ dashboard.html
 ├── data/                          # 语料与行政区划（见下）
-├── tests/test_hardware_and_net.py # M1–M4 验收 + 跨领域扩展测试
+├── tests/test_hardware_and_net.py
 ├── wheels_gpu/                    # ROCm 离线轮子下载脚本（轮子本体 gitignore）
 ├── biochain_net.md                # 研发设计文档（权威）
 └── requirements.txt
@@ -218,59 +216,52 @@ BioChain-Net/
 
 | 路径 | 内容 |
 | :--- | :--- |
-| `data/admin/` | 国家统计局口径省市区（31 省 / 342 市 / 2978 区县）+ 港澳台手动补全 |
-| `data/train_corpus/recipient_train.jsonl` | 14 条收件人混合样本（机制验证） |
-| `data/train_corpus/train_neural_8k.jsonl` | 8,000 条纯神经训练集（34 省 / 13 类噪声 / 种子 777） |
-| `data/eval_10k/messy_recipient_10k.jsonl` | 12,000 条测试集（13 类噪声均匀分布，金标恒为规范简体） |
-| `data/eval_edge_cases/recipient_edge_cases.jsonl` | 7 条边界集（复姓 / 生僻名 / 寄收混淆 / 否定改寄 / 粘连口语） |
-| `data/llm_gen/` | 百炼 LLM 扩量语料（`train_2k` / `test` / `train_combined_v3`(786) / `test_combined_v3`(337) 等，另存不覆盖） |
-| `data/bailian_free_models.csv` / `.json` | 百炼免费模型清单 |
+| `data/admin/` | 国家统计局口径省市区 + 港澳台补全 |
+| `data/llm_gen/train_street.jsonl` / `test_street.jsonl` | **街道金标语料**：500 条分层拆 351 训 / 149 测（零重叠，13 类噪声，约半数含街道） |
+| `data/llm_gen/street_raw_500.json` | 街道语料原始 500 条数组备份 |
+| `data/llm_gen/train_2k.jsonl` / `test.jsonl` | qwen4-max 同分布语料（431 / 300，6 字段） |
+| `data/train_corpus/train_neural_8k.jsonl` | 8,000 条纯神经训练集（34 省 / 13 类噪声） |
+| `data/eval_10k/messy_recipient_10k.jsonl` | 12,000 条测试集（13 类噪声） |
+| `data/eval_edge_cases/recipient_edge_cases.jsonl` | 7 条边界集 |
 | `data/api_config.json` | **API 密钥与端点（已 gitignore，切勿提交）** |
 
 - 13 类噪声：标准、繁体、繁简混排、emoji、特殊符号、中英混排、全角、省份缺失、区县缺失、错别字、无标点粘连口语、寄件人干扰、否定改寄。
-- **语料持久保存**：训练 / 测试语料与检查点须保留，供改模型后重训对比；新增另存新文件，不覆盖旧资产。
-- 可重跑的评估输出（`data/eval_10k/results*.json`、`*.png`）已 gitignore，仅保留输入语料。
+- **语料持久保存**：训练/测试语料与检查点保留供重训对比；新增另存不覆盖。
+- 金标恒规范简体；训练对齐用正字法规范流 + 精确 rfind 定位 raw 位置；评测用字符等价度量。
+- 可重跑评估输出（`data/eval_10k/results*.json`、`*.png`）已 gitignore。
 
 ## 检查点（gitignore）
 
 | 产物 | 说明 |
 | :--- | :--- |
-| `checkpoints/biochain_awake.pt` | 清醒期：词表 / 特征 / 概念、稀疏突触三表、路径记录、任务词典 |
-| `checkpoints/biochain_consolidated.pt` | 睡眠期：捷径安装 + 三级修剪后快照 |
-| `checkpoints/biochain_neural.pt` | 纯神经基线（线性头） |
-| `checkpoints/biochain_mlp_small.pt` / `biochain_mlp_v3.pt` | MLP 小批验证 / 全量 v3 |
+| `checkpoints/biochain_street_w6.pt` | **当前最佳**：逐槽位多标签 + 加权，7 字段 85.7%/51.7% |
+| `checkpoints/biochain_perslot_431.pt` | 逐槽位多标签（直辖市修复，6 字段旧数据） |
+| `checkpoints/biochain_raw_p3.pt` | 彻底 raw + MLP（76.9%） |
+| `checkpoints/biochain_awake.pt` / `biochain_consolidated.pt` | 清醒期 / 睡眠期机制验证 |
 
-仪表盘加载优先级：`mlp_v3 → mlp_small → neural_v2 → neural → consolidated → awake → 现场训练`。检查点含 `arch` 标记与 `compatible()` 护栏，旧线性 / 旧维度检查点自动跳过不致崩溃。
-
----
-
-## 配置要点
-
-- [`configs/hardware.yaml`](configs/hardware.yaml)：后端优先级、`cpu_threads = 12`、`block_size = 4096`、`top_k_synapses = 64`、`vram_soft_limit_mb = 12288`。
-- [`configs/network.yaml`](configs/network.yaml)：微柱宽度 4、缓冲槽 512、转正阈值 3；赫布 `hebb_lr = 0.22`、资格迹 `trace_gamma = 0.72`、`w_max = 2.0`；脉冲 `kwta_k = 12`、`firing_threshold = 0.42`、`refractory_steps = 4`、`slow_fallback_threshold = 0.68`；睡眠 `shortcut_min_support = 2`、`eval_drop_tolerance = 0.01`、`ltd_decay_factor = 0.40`。
+仪表盘加载优先级：`street_w6 → mlp_v3 → mlp_small → neural_v2 → neural → consolidated → awake`。检查点含 `arch` 标记与 `compatible()` 护栏，旧架构/旧维度自动跳过不崩溃。
 
 ---
 
 ## 已知短板与路线图
 
-**当前能力边界（真实短板，非调参可解）：**
+**当前能力边界（如实）：**
 
-- **详细地址边界**：长 span、高多样性，仅靠现有神经特征 + 头容量不足以学会（纯神经基线地址 0%）。
-- **错别字**：形近 / 音近错字还原需模糊纠错层（字符相似度词典 + 语言模型重打分），现有内核不具备。
-- **否定改寄**：代词回指（“不要寄给**她**了”）尚未建模。
-- **港澳 / 海南**：特别行政区堂区、省直辖县级市等非常规命名覆盖不足。
+- **直辖市省**：新街道数据上 54%（覆盖稀疏，需补直辖市样本）；架构修复已就位。
+- **详细地址**：79.9%，仍有 19 条整段空检；长 span 高多样性。
+- **街道有则提取**：85%（无则空 100%）；长生僻街道名（如「吾斯塘博依街道」）漏检。
+- **错别字 / 否定代词回指 / 港澳特殊命名**：尚未充分建模。
 
 **演进方向：**
 
-- 增强神经特征与读出头容量、增加训练轮数（优先 LLM 扩量），**不回退正则**。
-- 落地三因子监督调制锚定槽位边界；验证高频功能字多细胞微柱对串轨的物理隔离。
-- 硬件后端实测：ROCm / DirectML 算子数值一致性与单步耗时复测，启动昇腾 CANN 迁移。
-- 工程化：睡眠期定时调度与增量检查点合并；多任务共享词表容量压力测试。
+- 补直辖市与长生僻街道训练样本（百炼免费额度耗尽，需手动补或等重置）。
+- 地址边界序列建模增强、头容量提升；**不回退正则**。
+- 硬件后端实测与昇腾 CANN 迁移；睡眠期定时调度与增量检查点。
 
 ---
 
 ## 仓库说明
 
-- 公开仓库。`.gitignore` 已排除：**API 密钥**（`data/api_config.json`、`bailian-apiKey-*.csv`）、**GPU 离线轮子**（`wheels_gpu/*.whl`、`*.tar.gz`，约 1.4 GB）、**检查点**、**本地备份**、**可重跑评估输出**、`.venv` / `__pycache__` / `.pytest_cache`。
-- 纳入版本库：源码、配置、测试、文档与难以再生的训练 / 测试语料。
+- 公开仓库。`.gitignore` 排除：**API 密钥**、**GPU 离线轮子**（~1.4 GB）、**检查点**、**本地备份**、**可重跑评估输出**、`.venv` / `__pycache__` / `.pytest_cache`。
+- 纳入版本库：源码、配置、测试、文档与难以再生的训练/测试语料。
 - 权威设计与实测记录见 [`biochain_net.md`](biochain_net.md)。

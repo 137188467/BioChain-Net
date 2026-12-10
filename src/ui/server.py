@@ -27,14 +27,17 @@ _results_path: Path = ROOT / "data" / "eval_10k" / "results.json"
 def get_runtime() -> BioChainRuntime:
     global _runtime
     if _runtime is None:
-        rt = BioChainRuntime(default_task="recipient_extraction")
+        rt = BioChainRuntime(default_task="recipient_extraction", force_backend="cpu")
+        street_w6 = ROOT / "checkpoints" / "biochain_street_w6.pt"
         mlp_v3 = ROOT / "checkpoints" / "biochain_mlp_v3.pt"
         mlp_small = ROOT / "checkpoints" / "biochain_mlp_small.pt"
         neural_v2 = ROOT / "checkpoints" / "biochain_neural_v2.pt"
         neural = ROOT / "checkpoints" / "biochain_neural.pt"
         consolidated = ROOT / "checkpoints" / "biochain_consolidated.pt"
         awake = ROOT / "checkpoints" / "biochain_awake.pt"
-        if mlp_v3.exists():
+        if street_w6.exists():
+            rt.load_checkpoint(street_w6)
+        elif mlp_v3.exists():
             rt.load_checkpoint(mlp_v3)
         elif mlp_small.exists():
             rt.load_checkpoint(mlp_small)
