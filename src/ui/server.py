@@ -136,6 +136,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, pf.read_bytes(), "application/json; charset=utf-8")
             else:
                 self._send(200, json.dumps({"running": False, "phase": "idle"}).encode(), "application/json")
+        elif path == "/api/last_training":
+            pf = ROOT / "data" / "last_training.json"
+            if pf.exists():
+                self._send(200, pf.read_bytes(), "application/json; charset=utf-8")
+            else:
+                self._send(404, json.dumps({"error": "no last training"}).encode(), "application/json")
         else:
             self._send(404, b"not found", "text/plain")
 

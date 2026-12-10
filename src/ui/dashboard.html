@@ -149,7 +149,9 @@ async function pollProgress(){
 async function loadNetwork(){
   let net=null;
   try{ net=await fetch("/api/network").then(r=>r.json()); }catch(e){}
-  const train=(DATA&&DATA.summary&&DATA.summary.training)||(net&&net.training);
+  let train=null;
+  try{ const lt=await fetch("/api/last_training"); if(lt.ok) train=await lt.json(); }catch(e){}
+  if(!train) train=(DATA&&DATA.summary&&DATA.summary.training)||(net&&net.training);
   renderNet(net); renderTrain(train);
 }
 function renderNet(net){
@@ -177,7 +179,7 @@ function renderTrain(train){
     ["训练样本数",train.samples_processed],
     ["遍历轮数",train.epochs],
     ["标注头训练步数",train.head_train_steps],
-    ["标注头损失",train.head_loss!=null?train.head_loss:"—"],
+    ["标注头损失",(train.head_loss??train.head_loss_final)??"—"],
     ["训练总耗时",train.elapsed_ms+" ms"],
     ["活跃突触",train.active_synapses],
   ];

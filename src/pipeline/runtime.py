@@ -188,6 +188,7 @@ class BioChainRuntime:
             "ms_per_step": round(elapsed_ms / max(1, total_steps), 3),
         }
         self.last_train_stats = stats
+        self._write_last_training(stats)
         progress.update(running=False, phase="done", head_step=head_steps,
                         head_loss=stats["head_loss_final"], elapsed_ms=round(elapsed_ms, 1))
         self._write_progress(progress, t0, total_steps, hebbian_total, head_steps, head_total)
@@ -203,6 +204,16 @@ class BioChainRuntime:
                            elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 1),
                            active_synapses=self.slow_memory.active_synapse_count(),
                            updated_at=time.time())
+            path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        except Exception:
+            pass
+
+    def _write_last_training(self, stats: Dict[str, Any]) -> None:
+        try:
+            path = Path(__file__).resolve().parents[2] / "data" / "last_training.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            payload = dict(stats)
+            payload["updated_at"] = time.time()
             path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         except Exception:
             pass
