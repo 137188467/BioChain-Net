@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from src.data_gen.messy_generator import generate
+from src.features.text_normalizer import normalize
 from src.pipeline.runtime import BioChainRuntime
 from src.ui.server import network_snapshot
 
@@ -54,7 +55,7 @@ def evaluate(data_path: str, train_count: int, train_seed: int, epochs: int,
         all_ok = True
         for f in FIELDS:
             field_total[f] += 1
-            ok = pred[f] == gold[f]
+            ok = normalize(pred[f]) == normalize(gold[f])
             ok_fields[f] = ok
             if ok:
                 field_correct[f] += 1

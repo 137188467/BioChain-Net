@@ -76,6 +76,7 @@ class FeatureExtractor:
     def __init__(self, lexicon: Optional[LearnableLexicon] = None) -> None:
         self.dynamic_char_freq: Dict[str, int] = {}
         self.lexicon = lexicon if lexicon is not None else LearnableLexicon()
+        self.pure_mode = False
 
     def observe_corpus_text(self, text: str) -> None:
         """在线统计字频（可学习统计量），辅助区分高频常字与低频生僻字."""
@@ -110,6 +111,17 @@ class FeatureExtractor:
     def analyze(self, text: str) -> SentenceAnalysis:
         n = len(text)
         profiles = [CharFeatureProfile(pos=i, char=text[i]) for i in range(n)]
+        if self.pure_mode:
+            # 纯神经前端：仅字符身份 + 结构性标点分句，无任何语义规则特征
+            clause_starts = [0]
+            for i, ch in enumerate(text):
+                if ch in "，,。.；;！!？?\n" and i + 1 < n:
+                    clause_starts.append(i + 1)
+            return SentenceAnalysis(
+                text=text, profiles=profiles, phone_spans=[],
+                clause_boundaries=sorted(set(clause_starts + [n])),
+                has_negation_or_override=False, has_sender_interference=False,
+            )
         lex = self.lexicon
 
         # 1. 分句边界与标点（结构性）

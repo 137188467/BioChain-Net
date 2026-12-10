@@ -18,11 +18,13 @@ from src.features.char_vocab import (
 )
 from src.features.feature_extractor import FeatureExtractor, SentenceAnalysis
 from src.core.tagging_head import (
-    SlotTaggingHead,
-    build_features,
+    build_features_pure,
     labels_from_annotations,
     spans_from_labels,
+    align_span_positions,
 )
+from src.core.char_embedding import CharEmbedding
+from src.core.sequence_tagger import SequenceTagger
 from src.tasks.base_task import (
     BaseTaskAdapter,
     PriorSynapseRule,
@@ -47,9 +49,11 @@ class RecipientExtractionTask(BaseTaskAdapter):
         self.known_districts: Set[str] = set(ADMIN.known_districts)
         self.city_to_province: Dict[str, str] = dict(ADMIN.city_to_province)
         self.county_level_cities: Set[str] = set(ADMIN.county_level_cities)
-        # 可学习字符级槽位标注头（神经解码器）
+        # 纯神经序列标注头（BiLSTM+CRF）：嵌入 + 脉冲电位，无规则特征，建模地址长 span
         self._slot_order = ["recipient_name", "phone", "province", "city", "district", "detail_address"]
-        self.head = SlotTaggingHead(num_slots=len(self._slot_order))
+        self.head = SequenceTagger(feat_dim=len(self._slot_order) * 4 + 64, hidden=64,
+                                   num_slots=len(self._slot_order), use_crf=True)
+        self.embedding = None
 
     def register_schema(self, vocab: CharVocab) -> None:
         features = (
@@ -74,6 +78,15 @@ class RecipientExtractionTask(BaseTaskAdapter):
         vocab.register_functional_chars(
             {"给", "寄", "发", "送", "收", "省", "市", "区", "县", "路", "街", "号", "楼", "室", "的"}
         )
+        if self.embedding is None:
+            self.embedding = CharEmbedding(vocab.capacity, dim=64, device=vocab.dm.device)
+            self.head.attach_extra_params(self.embedding.parameters())
+            vocab.register_expand_callback(self._expand_embedding)
+
+    def _expand_embedding(self, old_capacity: int, new_capacity: int) -> None:
+        if self.embedding is not None:
+            self.embedding.expand_capacity(old_capacity, new_capacity)
+            self.head.attach_extra_params(self.embedding.parameters())
 
     def target_slots(self, vocab: CharVocab) -> List[Tuple[str, int]]:
         # 六个契约字段各自作为独立门控槽位，由脉冲引擎分别扩散激活
@@ -166,9 +179,9 @@ class RecipientExtractionTask(BaseTaskAdapter):
         for span_text, slot_id, ctx_chan, bridge_id in slot_pairs:
             if not span_text:
                 continue
-            idx = text.rfind(span_text)
-            if idx != -1:
-                span_nids = pos_neurons[idx : idx + len(span_text)]
+            positions = align_span_positions(text, span_text)
+            if positions:
+                span_nids = [pos_neurons[p] for p in positions if p < len(pos_neurons)]
             else:
                 span_nids = [
                     vocab.get_or_create_char(ch, context_channel=ctx_chan, use_buffer_for_new=False)
@@ -190,9 +203,11 @@ class RecipientExtractionTask(BaseTaskAdapter):
         slot_order = self._slot_order
         slot_map = dict(self.target_slots(ctx.vocab))
         cids = [slot_map[n] for n in slot_order]
-        feats = build_features(
-            ctx.pos_to_neuron, ctx.slot_potentials, slot_order, ctx.get_synapse_weight, cids,
-            profiles=ctx.analysis.profiles, num_features=64, get_weights_batch=ctx.get_weights_batch,
+        if self.embedding is None:
+            self.register_schema(ctx.vocab)
+        feats = build_features_pure(
+            ctx.pos_to_neuron, ctx.slot_potentials, slot_order, ctx.get_weights_batch, cids,
+            self.embedding,
         )
         labels = self.head.predict(feats)
         probs = self.head.probs(feats)
@@ -231,9 +246,11 @@ class RecipientExtractionTask(BaseTaskAdapter):
         slot_order = self._slot_order
         slot_map = dict(self.target_slots(ctx.vocab))
         cids = [slot_map[n] for n in slot_order]
-        feats = build_features(
-            ctx.pos_to_neuron, ctx.slot_potentials, slot_order, ctx.get_synapse_weight, cids,
-            profiles=ctx.analysis.profiles, num_features=64, get_weights_batch=ctx.get_weights_batch,
+        if self.embedding is None:
+            self.register_schema(ctx.vocab)
+        feats = build_features_pure(
+            ctx.pos_to_neuron, ctx.slot_potentials, slot_order, ctx.get_weights_batch, cids,
+            self.embedding,
         )
         labels = labels_from_annotations(ctx.text, annotations, slot_order)
         return self.head.train_step(feats, labels)

@@ -1,20 +1,25 @@
 """可学习字符级槽位标注头 (Learnable Slot Tagging Head)。
 
-以脉冲网络的激活为输入特征，训练一个 softmax 线性读出头，对每个字符位置预测槽位标签
+以脉冲网络激活与底层特征为输入，训练一个单隐层 MLP 读出头，对每个字符位置预测槽位标签
 （O 之外 + 6 个字段），从而由**学习**决定字段边界，取代阈值切段或正则。
 
-输入特征（全部来自神经激活，无规则）：
+输入特征 [n, num_slots*4 + num_features]（默认 6*4 + 64 = 88 维）：
   - 6 维：当前字符在各槽位门控下的脉冲汇聚电位 accum_s[nid_p]
   - 6 维：当前字符→各槽位的学习突触权重 w(nid_p -> slot_s)
   - 6 维：左邻字符→各槽位突触权重（边界上下文）
   - 6 维：右邻字符→各槽位突触权重（边界上下文）
-共 24 维。头参数 W[24 x 7], b[7] 用监督交叉熵 + SGD 学习。
+  - 64 维：底层特征激活 one-hot（数字/省市区后缀/地址标记/姓氏/生僻字等，对未见字符可泛化）
+前 24 维来自神经激活，后 64 维来自底层特征层。头参数 W1[88 x 64], W2[64 x 7]
+用监督交叉熵 + Adam 学习（24 维线性读出头已被证伪，演进见类内说明与设计文档第十二章）。
 """
 
 from __future__ import annotations
 
 from typing import List, Optional, Tuple
+from functools import lru_cache
 import torch
+
+from src.features.text_normalizer import to_simplified, fullwidth_to_halfwidth
 
 
 class SlotTaggingHead:
@@ -25,12 +30,14 @@ class SlotTaggingHead:
     """
 
     def __init__(self, num_slots: int = 6, device: Optional[torch.device] = None,
-                 lr: float = 1e-3, num_features: int = 64, hidden: int = 64) -> None:
+                 lr: float = 1e-3, num_features: int = 64, hidden: int = 64,
+                 arch: str = "mlp") -> None:
         self.num_slots = num_slots
         self.num_labels = num_slots + 1  # 0 = O
         self.num_features = num_features
         self.feat_dim = num_slots * 4 + num_features
         self.hidden = hidden
+        self.arch = arch
         self.device = device or torch.device("cpu")
         self.lr = lr
         self.W1 = torch.zeros(self.feat_dim, hidden, device=self.device, requires_grad=True)
@@ -40,8 +47,18 @@ class SlotTaggingHead:
         with torch.no_grad():
             self.W1.normal_(0.0, 0.1)
             self.W2.normal_(0.0, 0.1)
-        self._opt = torch.optim.Adam([self.W1, self.b1, self.W2, self.b2], lr=lr)
+        self._extra_params: List[torch.Tensor] = []
+        self._build_opt()
         self._opt_steps = 0
+
+    def _build_opt(self) -> None:
+        self._opt = torch.optim.Adam(
+            [self.W1, self.b1, self.W2, self.b2] + list(self._extra_params), lr=self.lr)
+
+    def attach_extra_params(self, params: List[torch.Tensor]) -> None:
+        """挂载需端到端联合训练的参数（如可学习字符嵌入），重建联合优化器."""
+        self._extra_params = list(params)
+        self._build_opt()
 
     def logits(self, features: torch.Tensor) -> torch.Tensor:
         h = torch.relu(features @ self.W1 + self.b1)
@@ -72,13 +89,13 @@ class SlotTaggingHead:
         return float(loss.item())
 
     def compatible(self, state: dict) -> bool:
-        if state.get("arch") != "mlp":
+        if state.get("arch") != self.arch:
             return False
         return (tuple(state["W1"].shape) == tuple(self.W1.shape)
                 and tuple(state["W2"].shape) == tuple(self.W2.shape))
 
     def state_dict(self) -> dict:
-        return {"arch": "mlp", "W1": self.W1.detach().cpu(), "b1": self.b1.detach().cpu(),
+        return {"arch": self.arch, "W1": self.W1.detach().cpu(), "b1": self.b1.detach().cpu(),
                 "W2": self.W2.detach().cpu(), "b2": self.b2.detach().cpu(),
                 "num_slots": self.num_slots, "num_features": self.num_features,
                 "hidden": self.hidden, "steps": self._opt_steps}
@@ -88,7 +105,7 @@ class SlotTaggingHead:
         self.b1 = state["b1"].to(self.device).clone().requires_grad_(True)
         self.W2 = state["W2"].to(self.device).clone().requires_grad_(True)
         self.b2 = state["b2"].to(self.device).clone().requires_grad_(True)
-        self._opt = torch.optim.Adam([self.W1, self.b1, self.W2, self.b2], lr=self.lr)
+        self._build_opt()
         self._opt_steps = int(state.get("steps", 0))
 
 
@@ -138,12 +155,67 @@ def build_features(
     return feats
 
 
+def build_features_pure(
+    pos_to_neuron: List[int],
+    slot_potentials: dict,
+    slot_order: List[str],
+    get_weights_batch,
+    slot_cids: List[int],
+    embedding,
+) -> torch.Tensor:
+    """纯神经每位置特征 [n, ns*4 + emb_dim]：脉冲电位 + 字符→槽位权重 + 左右邻权重 + 可学习字符嵌入。
+
+    不含任何规则特征 one-hot；嵌入 lookup 保留梯度，供端到端训练。
+    """
+    n = len(pos_to_neuron)
+    ns = len(slot_order)
+    device = embedding.weight.device
+    if n == 0:
+        return torch.zeros(0, ns * 4 + embedding.dim, device=device)
+    pos_ids = torch.tensor(pos_to_neuron, dtype=torch.long, device=device)
+    zero1 = torch.zeros(1, device=device)
+    neural = torch.zeros(n, ns * 4, device=device)
+    for s, slot_name in enumerate(slot_order):
+        accum = slot_potentials[slot_name].to(device)
+        neural[:, s] = accum[pos_ids].detach()
+        assoc = get_weights_batch(pos_ids, slot_cids[s]).detach().to(device)
+        neural[:, ns + s] = assoc
+        neural[:, 2 * ns + s] = torch.cat([zero1, assoc[:-1]])
+        neural[:, 3 * ns + s] = torch.cat([assoc[1:], zero1])
+    emb = embedding.lookup(pos_ids)
+    return torch.cat([neural, emb], dim=1)
+
+
+@lru_cache(maxsize=8192)
+def _canon_char(ch: str) -> str:
+    """单字符正字法映射（全角→半角、繁→简），仅用于训练金标对齐，不作用于网络输入."""
+    return to_simplified(fullwidth_to_halfwidth(ch))
+
+
+def align_span_positions(text: str, span: str) -> Optional[List[int]]:
+    """在 raw 文本中按字符等价贪心子序列匹配定位金标 span，返回 raw 字符位置（跳过噪声/全角/繁体差异）."""
+    span = str(span).strip()
+    if not span:
+        return None
+    gold = list(span)
+    pos: List[int] = []
+    gi = 0
+    for ri, ch in enumerate(text):
+        cc = _canon_char(ch)
+        if len(cc) == 1 and gi < len(gold) and cc == gold[gi]:
+            pos.append(ri)
+            gi += 1
+            if gi == len(gold):
+                break
+    return pos if gi == len(gold) else None
+
+
 def labels_from_annotations(
     text: str,
     annotations: dict,
     slot_order: List[str],
 ) -> List[int]:
-    """由标注 span 生成每位置金标标签（0=O，1..6 对应 slot_order）."""
+    """由标注 span 生成每位置金标标签（0=O，1..6）；raw 文本下按字符等价对齐到 raw 位置."""
     n = len(text)
     labels = [0] * n
     # 先标地址子字段，再标电话/姓名（姓名/电话优先级高，覆盖重叠）
@@ -154,12 +226,13 @@ def labels_from_annotations(
         span = str(annotations.get(field, "")).strip()
         if not span:
             continue
-        idx = text.rfind(span)
-        if idx == -1:
+        positions = align_span_positions(text, span)
+        if not positions:
             continue
         lab = slot_order.index(field) + 1
-        for p in range(idx, min(n, idx + len(span))):
-            labels[p] = lab
+        for p in positions:
+            if p < n:
+                labels[p] = lab
     return labels
 
 

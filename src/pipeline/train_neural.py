@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import time
 from pathlib import Path
+
+import torch
 
 from src.pipeline.runtime import BioChainRuntime
 
@@ -23,9 +26,20 @@ def main() -> None:
     ap.add_argument("--ckpt", default="checkpoints/biochain_neural.pt")
     ap.add_argument("--out", default="data/eval_10k/results_neural.json")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--pure", action="store_true", help="纯神经前端：剥离规则特征，仅字符+结构标点")
+    ap.add_argument("--no-priors", action="store_true", help="零先验消融：禁用 innate_priors 播种")
+    ap.add_argument("--seed", type=int, default=42, help="随机种子（可复现）")
+    ap.add_argument("--accum", type=int, default=1, help="梯度累积步数（等效 mini-batch）")
     args = ap.parse_args()
 
-    rt = BioChainRuntime(default_task="recipient_extraction", force_backend=args.backend)
+    random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    rt = BioChainRuntime(default_task="recipient_extraction", force_backend=args.backend,
+                         disable_priors=args.no_priors)
+    rt.extractor.pure_mode = args.pure
+    head = rt.net.default_task.head
+    if hasattr(head, "accum_steps"):
+        head.accum_steps = max(1, args.accum)
     train = rt.load_jsonl(args.train)
     t0 = time.perf_counter()
     stats = rt.train_online(train, epochs=args.epochs)

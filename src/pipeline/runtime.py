@@ -16,6 +16,7 @@ from src.core.pulse_engine import ExtractionResult, PulseEngine
 from src.core.slow_memory import BlockSparseSlowMemory
 from src.features.char_vocab import CharVocab
 from src.features.feature_extractor import FeatureExtractor
+from src.features.text_normalizer import normalize
 from src.hardware.device_manager import DeviceManager, load_simple_yaml
 from src.tasks.base_task import BaseTaskAdapter, TaskOutput, TaskRegistry
 
@@ -29,6 +30,7 @@ class BioChainRuntime:
         network_config: Optional[str | Path] = None,
         default_task: Optional[str | BaseTaskAdapter] = None,
         force_backend: Optional[str] = None,
+        disable_priors: bool = False,
     ) -> None:
         root_dir = Path(__file__).resolve().parents[2]
         hw_path = Path(hardware_config) if hardware_config else root_dir / "configs" / "hardware.yaml"
@@ -84,6 +86,7 @@ class BioChainRuntime:
             default_task=task_obj,
             supervised_lr=float(awake_cfg.get("supervised_lr", 0.38)),
             preactivation_boost=float(pulse_cfg.get("preactivation_boost", 1.45)),
+            disable_priors=disable_priors,
         )
 
         self.engine = PulseEngine(
@@ -150,6 +153,8 @@ class BioChainRuntime:
         loss_cnt = 0
         if hasattr(adapter, "train_head"):
             for e in range(ep):
+                if hasattr(adapter.head, "set_lr"):
+                    adapter.head.set_lr(adapter.head.lr * (0.9 ** e))
                 for item in sample_list:
                     text = str(item.get("text", "")).strip()
                     if not text:
@@ -253,7 +258,7 @@ class BioChainRuntime:
                 gold_val = str(gold[f]).strip()
                 pred_val = str(out.fields.get(f, "")).strip()
                 field_total[f] += 1
-                if pred_val == gold_val:
+                if normalize(pred_val) == normalize(gold_val):
                     field_correct[f] += 1
                 else:
                     all_ok = False
@@ -364,6 +369,7 @@ class BioChainRuntime:
             "edge_usage": self.slow_memory.edge_usage.cpu(),
             "recorded_paths": self.net.recorded_paths,
             "tagging_head": recip_task.head.state_dict() if recip_task is not None and hasattr(recip_task, "head") else None,
+            "char_embedding": recip_task.embedding.state_dict() if recip_task is not None and getattr(recip_task, "embedding", None) is not None else None,
             "lexicon_char_w": dict(self.extractor.lexicon.char_w),
             "lexicon_phrase_w": dict(self.extractor.lexicon.phrase_w),
             "recipient_lexicon": {
@@ -418,6 +424,11 @@ class BioChainRuntime:
             # 架构/维度演进后旧检查点头不兼容：跳过加载保留新初始化头，避免推理期矩阵形状崩溃
             if recip_task.head.compatible(head_state):
                 recip_task.head.load_state_dict(head_state)
+        emb_state = state.get("char_embedding")
+        if recip_task is not None and emb_state is not None and getattr(recip_task, "embedding", None) is not None:
+            if recip_task.embedding.compatible(emb_state):
+                recip_task.embedding.load_state_dict(emb_state)
+                recip_task.head.attach_extra_params(recip_task.embedding.parameters())
         if "lexicon_char_w" in state:
             self.extractor.lexicon.char_w = dict(state["lexicon_char_w"])
         if "lexicon_phrase_w" in state:

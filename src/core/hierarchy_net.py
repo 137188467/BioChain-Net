@@ -45,8 +45,10 @@ class HierarchyNet:
         default_task: Optional[BaseTaskAdapter] = None,
         supervised_lr: float = 0.38,
         preactivation_boost: float = 1.45,
+        disable_priors: bool = False,
     ) -> None:
         self.dm = device_manager
+        self.disable_priors = disable_priors
         self.vocab = vocab
         self.extractor = feature_extractor
         self.slow_memory = slow_memory
@@ -73,8 +75,9 @@ class HierarchyNet:
         if self.slow_memory.capacity < self.vocab.capacity:
             self.slow_memory.expand_capacity(self.slow_memory.capacity, self.vocab.capacity)
 
-        for rule in adapter.innate_priors(self.vocab):
-            self._apply_prior_rule(rule)
+        if not self.disable_priors:
+            for rule in adapter.innate_priors(self.vocab):
+                self._apply_prior_rule(rule)
 
         self.tasks[adapter.task_name] = adapter
 
@@ -116,7 +119,7 @@ class HierarchyNet:
     ) -> Dict[str, int]:
         """清醒期单样本在线学习：适用于任意已挂载的下游任务插件."""
         adapter = self.resolve_task(task)
-        text = normalize(text)
+        text = text.strip()
         self.extractor.observe_corpus_text(text)
         analysis = adapter.analyze_input(text, self.extractor)
         self.slow_memory.reset_trace()
@@ -192,7 +195,7 @@ class HierarchyNet:
     ) -> PreactivationState:
         """阶段一：前向扫描输入文本，构建优先激活子图掩码与短时快权重序列绑定."""
         adapter = self.resolve_task(task)
-        text = normalize(text)
+        text = text.strip()
         analysis = adapter.analyze_input(text, self.extractor)
         pos_to_neuron: List[int] = []
         active_features: Set[int] = set()
