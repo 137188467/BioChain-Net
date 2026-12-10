@@ -23,6 +23,7 @@ class ExtractionResult:
     province: str
     city: str
     district: str
+    street: str
     detail_address: str
     overall_confidence: float
     used_fallback_slow_path: bool
@@ -38,6 +39,7 @@ class ExtractionResult:
             province=str(f.get("province", "")),
             city=str(f.get("city", "")),
             district=str(f.get("district", "")),
+            street=str(f.get("street", "")),
             detail_address=str(f.get("detail_address", "")),
             overall_confidence=out.overall_confidence,
             used_fallback_slow_path=out.used_fallback_slow_path,
@@ -52,6 +54,7 @@ class ExtractionResult:
             "province": self.province,
             "city": self.city,
             "district": self.district,
+            "street": self.street,
             "detail_address": self.detail_address,
             "confidence": {
                 "overall": round(float(self.overall_confidence), 4),

@@ -14,7 +14,7 @@ import torch
 
 from src.pipeline.runtime import BioChainRuntime
 
-FIELDS = ("recipient_name", "phone", "province", "city", "district", "detail_address")
+FIELDS = ("recipient_name", "phone", "province", "city", "district", "street", "detail_address")
 
 
 def main() -> None:

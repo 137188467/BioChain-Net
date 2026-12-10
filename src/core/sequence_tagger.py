@@ -1,11 +1,15 @@
 """纯神经字符级序列标注器 (BiLSTM + 线性链 CRF)。
 
 在「可学习字符嵌入 + 脉冲电位」逐位置特征上加双向 LSTM 编码长程上下文，
-CRF 学习标签转移约束（字段连续/边界合法），Viterbi 全局解码。攻地址长 span
-边界——逐位置 MLP（仅 ±1 邻字）无法表达的长程依赖由序列模型承担。
+CRF 学习标签转移约束，Viterbi 全局解码。攻地址长 span 边界。
 
-全部可学习参数，无规则；与字符嵌入联合 Adam 端到端训练。沿用 7 标签 IO 方案
-（0=O，1..6=字段），解码取最长同标签连续段，接口与 SlotTaggingHead 兼容。
+支持三种 scheme：
+  - io：统一单标签（0=O，1..num_slots=字段），最长同标签段解码。
+  - bio：统一 BIO（0=O，B/I 各字段）。
+  - bio_per_slot：逐槽位独立多标签 BIO，每槽位独立 O/B/I + 独立 CRF。
+    一个位置可同时属多个槽位——直辖市「北京市」可同时归省与市，修复共享 span。
+
+全部可学习参数，无规则；与字符嵌入联合 Adam 端到端训练。
 """
 
 from __future__ import annotations
@@ -20,11 +24,13 @@ class SequenceTagger:
     def __init__(self, feat_dim: int = 88, hidden: int = 64, num_slots: int = 6,
                  device: Optional[torch.device] = None, lr: float = 1e-3,
                  use_crf: bool = True, weight_decay: float = 1e-5,
-                 dropout: float = 0.1, accum_steps: int = 1) -> None:
+                 dropout: float = 0.1, accum_steps: int = 1, scheme: str = "io") -> None:
         self.feat_dim = feat_dim
         self.hidden = hidden
         self.num_slots = num_slots
-        self.num_labels = num_slots + 1  # 0 = O
+        self.scheme = scheme
+        self.per_slot = (scheme == "bio_per_slot")
+        self.num_labels = 3 if self.per_slot else ((1 + 2 * num_slots) if scheme == "bio" else (num_slots + 1))
         self.use_crf = use_crf
         self.device = device or torch.device("cpu")
         self.lr = lr
@@ -33,16 +39,24 @@ class SequenceTagger:
         self.accum_steps = max(1, accum_steps)
         self.training = True
         self._accum = 0
-        self.arch = "bilstm_crf" if use_crf else "bilstm"
+        suffix = {"bio": "_bio", "bio_per_slot": "_per_slot"}.get(scheme, "")
+        self.arch = ("bilstm_crf" if use_crf else "bilstm") + suffix
 
         self.lstm = torch.nn.LSTM(feat_dim, hidden, num_layers=1,
                                   bidirectional=True, batch_first=True).to(self.device)
-        self.emission = torch.nn.Linear(2 * hidden, self.num_labels).to(self.device)
+        emit_out = num_slots * 3 if self.per_slot else self.num_labels
+        self.emission = torch.nn.Linear(2 * hidden, emit_out).to(self.device)
         if use_crf:
-            self.transitions = torch.nn.Parameter(
-                torch.zeros(self.num_labels, self.num_labels, device=self.device))
-            self.start_trans = torch.nn.Parameter(torch.zeros(self.num_labels, device=self.device))
-            self.end_trans = torch.nn.Parameter(torch.zeros(self.num_labels, device=self.device))
+            if self.per_slot:
+                self.transitions = torch.nn.Parameter(
+                    torch.zeros(num_slots, 3, 3, device=self.device))
+                self.start_trans = torch.nn.Parameter(torch.zeros(num_slots, 3, device=self.device))
+                self.end_trans = torch.nn.Parameter(torch.zeros(num_slots, 3, device=self.device))
+            else:
+                self.transitions = torch.nn.Parameter(
+                    torch.zeros(self.num_labels, self.num_labels, device=self.device))
+                self.start_trans = torch.nn.Parameter(torch.zeros(self.num_labels, device=self.device))
+                self.end_trans = torch.nn.Parameter(torch.zeros(self.num_labels, device=self.device))
         self._extra_params: List[torch.Tensor] = []
         self._build_opt()
         self._opt_steps = 0
@@ -68,8 +82,12 @@ class SequenceTagger:
     def _emissions(self, features: torch.Tensor) -> torch.Tensor:
         out, _ = self.lstm(features.unsqueeze(0))
         h = torch.nn.functional.dropout(out.squeeze(0), p=self.dropout_p, training=self.training)
-        return self.emission(h)  # [n, num_labels]
+        e = self.emission(h)
+        if self.per_slot:
+            return e.view(e.shape[0], self.num_slots, 3)  # [n, ns, 3]
+        return e  # [n, num_labels]
 
+    # ---- 统一单序列 CRF（io / bio）----
     def _forward_alg(self, emissions: torch.Tensor) -> torch.Tensor:
         alpha = self.start_trans + emissions[0]
         for t in range(1, emissions.shape[0]):
@@ -97,13 +115,59 @@ class SequenceTagger:
         path.reverse()
         return path
 
-    def train_step(self, features: torch.Tensor, labels: List[int]) -> float:
+    # ---- 逐槽位独立 CRF（bio_per_slot）----
+    def _forward_alg_ps(self, emissions: torch.Tensor) -> torch.Tensor:
+        n = emissions.shape[0]
+        total = torch.zeros((), device=self.device)
+        for s in range(self.num_slots):
+            e = emissions[:, s, :]
+            alpha = self.start_trans[s] + e[0]
+            for t in range(1, n):
+                alpha = torch.logsumexp(alpha.unsqueeze(1) + self.transitions[s], dim=0) + e[t]
+            total = total + torch.logsumexp(alpha + self.end_trans[s], dim=0)
+        return total
+
+    def _score_ps(self, emissions: torch.Tensor, tags: torch.Tensor) -> torch.Tensor:
+        n = emissions.shape[0]
+        total = torch.zeros((), device=self.device)
+        for s in range(self.num_slots):
+            e = emissions[:, s, :]
+            ts = tags[:, s]
+            sc = self.start_trans[s, ts[0]] + e[0, ts[0]]
+            for t in range(1, n):
+                sc = sc + self.transitions[s, ts[t - 1], ts[t]] + e[t, ts[t]]
+            total = total + sc + self.end_trans[s, ts[-1]]
+        return total
+
+    def _viterbi_ps(self, emissions: torch.Tensor) -> List[List[int]]:
+        n = emissions.shape[0]
+        result: List[List[int]] = []
+        for s in range(self.num_slots):
+            e = emissions[:, s, :]
+            alpha = self.start_trans[s] + e[0]
+            bps: List[torch.Tensor] = []
+            for t in range(1, n):
+                scores = alpha.unsqueeze(1) + self.transitions[s]
+                best_val, best_idx = scores.max(dim=0)
+                bps.append(best_idx)
+                alpha = best_val + e[t]
+            alpha = alpha + self.end_trans[s]
+            path = [int(alpha.argmax().item())]
+            for bp in reversed(bps):
+                path.append(int(bp[path[-1]].item()))
+            path.reverse()
+            result.append(path)
+        return [[result[s][t] for s in range(self.num_slots)] for t in range(n)]
+
+    def train_step(self, features: torch.Tensor, labels) -> float:
         if features.numel() == 0 or not labels:
             return 0.0
         self.training = True
         emissions = self._emissions(features)
         tags = torch.tensor(labels, dtype=torch.long, device=self.device)
-        if self.use_crf:
+        if self.per_slot:
+            loss = self._forward_alg_ps(emissions) - self._score_ps(emissions, tags)
+        elif self.use_crf:
             loss = self._forward_alg(emissions) - self._score(emissions, tags)
         else:
             loss = torch.nn.functional.cross_entropy(emissions, tags)
@@ -116,11 +180,13 @@ class SequenceTagger:
         return float(loss.item())
 
     @torch.no_grad()
-    def predict(self, features: torch.Tensor) -> List[int]:
+    def predict(self, features: torch.Tensor):
         if features.numel() == 0:
             return []
         self.training = False
         emissions = self._emissions(features)
+        if self.per_slot:
+            return self._viterbi_ps(emissions)
         if self.use_crf:
             return self._viterbi(emissions)
         return emissions.argmax(dim=-1).tolist()
@@ -128,6 +194,8 @@ class SequenceTagger:
     @torch.no_grad()
     def probs(self, features: torch.Tensor) -> torch.Tensor:
         if features.numel() == 0:
+            if self.per_slot:
+                return torch.zeros(0, self.num_slots, 3, device=self.device)
             return torch.zeros(0, self.num_labels, device=self.device)
         self.training = False
         return torch.softmax(self._emissions(features), dim=-1)
@@ -141,7 +209,7 @@ class SequenceTagger:
 
     def state_dict(self) -> dict:
         sd = {"arch": self.arch, "feat_dim": self.feat_dim, "hidden": self.hidden,
-              "num_slots": self.num_slots, "use_crf": self.use_crf,
+              "num_slots": self.num_slots, "use_crf": self.use_crf, "scheme": self.scheme,
               "lstm": self.lstm.state_dict(), "emission": self.emission.state_dict(),
               "steps": self._opt_steps}
         if self.use_crf:

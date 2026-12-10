@@ -193,21 +193,25 @@ def _canon_char(ch: str) -> str:
 
 
 def align_span_positions(text: str, span: str) -> Optional[List[int]]:
-    """在 raw 文本中按字符等价贪心子序列匹配定位金标 span，返回 raw 字符位置（跳过噪声/全角/繁体差异）."""
+    """在 raw 文本中定位金标 span：逐字符正字法映射(全角→半角/繁→简)构建规范流+位置映射，
+    跳过噪声/空白/标点后精确子串匹配(rfind)，返回 raw 字符位置。
+    用精确匹配而非贪心子序列，避免电话数字被误配到地址门牌数字。"""
     span = str(span).strip()
     if not span:
         return None
-    gold = list(span)
-    pos: List[int] = []
-    gi = 0
+    canon: List[str] = []
+    idxmap: List[int] = []
     for ri, ch in enumerate(text):
-        cc = _canon_char(ch)
-        if len(cc) == 1 and gi < len(gold) and cc == gold[gi]:
-            pos.append(ri)
-            gi += 1
-            if gi == len(gold):
-                break
-    return pos if gi == len(gold) else None
+        for c in _canon_char(ch):
+            o = ord(c)
+            if c.isalnum() or 0x4E00 <= o <= 0x9FFF or 0x3400 <= o <= 0x4DBF or 0x20000 <= o <= 0x2FA1F:
+                canon.append(c)
+                idxmap.append(ri)
+    cs = "".join(canon)
+    pos = cs.rfind(span)
+    if pos == -1:
+        return None
+    return idxmap[pos:pos + len(span)]
 
 
 def labels_from_annotations(
@@ -257,4 +261,102 @@ def spans_from_labels(
                 best_len[name] = length
                 result[name] = (i, j)
         i = j
+    return result
+
+
+def labels_from_annotations_bio(
+    text: str,
+    annotations: dict,
+    slot_order: List[str],
+) -> List[int]:
+    """BIO 金标：0=O，B-field=1+2k，I-field=2+2k；raw 文本按字符等价对齐，连续段标 B/I."""
+    n = len(text)
+    labels = [0] * n
+    priority = ["province", "city", "district", "detail_address", "phone", "recipient_name"]
+    for field in priority:
+        if field not in slot_order:
+            continue
+        span = str(annotations.get(field, "")).strip()
+        if not span:
+            continue
+        positions = align_span_positions(text, span)
+        if not positions:
+            continue
+        k = slot_order.index(field)
+        b_tag, i_tag = 1 + 2 * k, 2 + 2 * k
+        prev = None
+        for p in positions:
+            if p >= n:
+                continue
+            labels[p] = b_tag if (prev is None or p != prev + 1) else i_tag
+            prev = p
+    return labels
+
+
+def spans_from_bio(labels: List[int], slot_order: List[str]) -> dict:
+    """从 BIO 标签解析各字段 span（B 起 I 续），每字段取最长段."""
+    result = {name: (None, None) for name in slot_order}
+    best = {name: 0 for name in slot_order}
+    n = len(labels)
+    i = 0
+    while i < n:
+        lab = labels[i]
+        if lab > 0 and lab % 2 == 1:
+            k = (lab - 1) // 2
+            if k < len(slot_order):
+                name = slot_order[k]
+                j = i + 1
+                while j < n and labels[j] == lab + 1:
+                    j += 1
+                if j - i > best[name]:
+                    best[name] = j - i
+                    result[name] = (i, j)
+                i = j
+                continue
+        i += 1
+    return result
+
+
+def labels_per_slot(text: str, annotations: dict, slot_order: List[str]) -> List[List[int]]:
+    """逐槽位独立 BIO 金标 [n, ns]（每槽位 0=O/1=B/2=I），槽位间互不覆盖。
+
+    直辖市省=市共享 span 时，同一位置可同时被省槽位与市槽位标注。
+    """
+    n = len(text)
+    ns = len(slot_order)
+    labels = [[0] * ns for _ in range(n)]
+    for k, field in enumerate(slot_order):
+        span = str(annotations.get(field, "")).strip()
+        if not span:
+            continue
+        positions = align_span_positions(text, span)
+        if not positions:
+            continue
+        prev = None
+        for p in positions:
+            if p >= n:
+                continue
+            labels[p][k] = 1 if (prev is None or p != prev + 1) else 2
+            prev = p
+    return labels
+
+
+def spans_per_slot(labels: List[List[int]], slot_order: List[str]) -> dict:
+    """从逐槽位 BIO 标签 [n, ns] 解析各字段 span（B 起 I 续），每字段取最长段."""
+    result = {name: (None, None) for name in slot_order}
+    best = {name: 0 for name in slot_order}
+    n = len(labels)
+    for k, name in enumerate(slot_order):
+        i = 0
+        while i < n:
+            if labels[i][k] == 1:
+                j = i + 1
+                while j < n and labels[j][k] == 2:
+                    j += 1
+                if j - i > best[name]:
+                    best[name] = j - i
+                    result[name] = (i, j)
+                i = j
+            else:
+                i += 1
     return result

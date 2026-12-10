@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+import torch
+
 from src.features.char_vocab import (
     CTX_ADDRESS,
     CTX_NAME,
@@ -20,7 +22,11 @@ from src.features.feature_extractor import FeatureExtractor, SentenceAnalysis
 from src.core.tagging_head import (
     build_features_pure,
     labels_from_annotations,
+    labels_from_annotations_bio,
+    labels_per_slot,
     spans_from_labels,
+    spans_from_bio,
+    spans_per_slot,
     align_span_positions,
 )
 from src.core.char_embedding import CharEmbedding
@@ -50,9 +56,9 @@ class RecipientExtractionTask(BaseTaskAdapter):
         self.city_to_province: Dict[str, str] = dict(ADMIN.city_to_province)
         self.county_level_cities: Set[str] = set(ADMIN.county_level_cities)
         # 纯神经序列标注头（BiLSTM+CRF）：嵌入 + 脉冲电位，无规则特征，建模地址长 span
-        self._slot_order = ["recipient_name", "phone", "province", "city", "district", "detail_address"]
+        self._slot_order = ["recipient_name", "phone", "province", "city", "district", "street", "detail_address"]
         self.head = SequenceTagger(feat_dim=len(self._slot_order) * 4 + 64, hidden=64,
-                                   num_slots=len(self._slot_order), use_crf=True)
+                                   num_slots=len(self._slot_order), use_crf=True, scheme="bio_per_slot")
         self.embedding = None
 
     def register_schema(self, vocab: CharVocab) -> None:
@@ -66,7 +72,7 @@ class RecipientExtractionTask(BaseTaskAdapter):
         )
         concepts = (
             "SLOT_RECIPIENT_NAME", "SLOT_PHONE", "SLOT_PROVINCE", "SLOT_CITY",
-            "SLOT_DISTRICT", "SLOT_DETAIL_ADDR", "SLOT_SENDER_NAME",
+            "SLOT_DISTRICT", "SLOT_STREET", "SLOT_DETAIL_ADDR", "SLOT_SENDER_NAME",
             "CONCEPT_SEND_TO", "CONCEPT_SENDER_ROLE", "CONCEPT_OVERRIDE_TO",
             "GATE_NEGATION", "CONCEPT_NOISE_PAD",
             "BRIDGE_RARE_PERSON", "BRIDGE_CONTINUOUS_DIGITS", "BRIDGE_ADMIN_HIERARCHY",
@@ -96,6 +102,7 @@ class RecipientExtractionTask(BaseTaskAdapter):
             ("province", vocab.concept_id("SLOT_PROVINCE")),
             ("city", vocab.concept_id("SLOT_CITY")),
             ("district", vocab.concept_id("SLOT_DISTRICT")),
+            ("street", vocab.concept_id("SLOT_STREET")),
             ("detail_address", vocab.concept_id("SLOT_DETAIL_ADDR")),
         ]
 
@@ -211,16 +218,16 @@ class RecipientExtractionTask(BaseTaskAdapter):
         )
         labels = self.head.predict(feats)
         probs = self.head.probs(feats)
-        spans = spans_from_labels(labels, slot_order)
+        spans = spans_per_slot(labels, slot_order)
 
         fields: Dict[str, str] = {}
         confs: Dict[str, float] = {}
-        for name in slot_order:
+        for k, name in enumerate(slot_order):
             s, e = spans[name]
             if s is not None:
                 fields[name] = ctx.text[s:e]
-                lab = slot_order.index(name) + 1
-                conf = float(probs[s:e, lab].mean().item()) if e > s else 0.1
+                idx = torch.tensor([labels[p][k] for p in range(s, e)], device=probs.device)
+                conf = float(probs[s:e, k, :].gather(1, idx.unsqueeze(1)).mean().item()) if e > s else 0.1
             else:
                 fields[name] = ""
                 conf = 0.1
@@ -252,5 +259,5 @@ class RecipientExtractionTask(BaseTaskAdapter):
             ctx.pos_to_neuron, ctx.slot_potentials, slot_order, ctx.get_weights_batch, cids,
             self.embedding,
         )
-        labels = labels_from_annotations(ctx.text, annotations, slot_order)
+        labels = labels_per_slot(ctx.text, annotations, slot_order)
         return self.head.train_step(feats, labels)

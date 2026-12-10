@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 DEFAULT_BASE_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-FIELDS = ("recipient_name", "phone", "province", "city", "district", "detail_address")
+FIELDS = ("recipient_name", "phone", "province", "city", "district", "street", "detail_address")
 
 SYSTEM_PROMPT = (
     "你是中文快递收件人信息结构化提取的测试语料生成器。"
@@ -36,6 +36,8 @@ SYSTEM_PROMPT = (
     "覆盖全国所有省级行政区（含自治区、特别行政区、台湾省），地址要真实合理（省市区+详细街道门牌）。"
     "噪声类型须多样：繁体/繁简混排、emoji表情、特殊符号、中英混排、全角字符、省份或区县缺失、"
     "错别字、无标点粘连口语、寄件人干扰、否定改寄（不要寄给X改寄给Y）。"
+    "地址含乡级行政街道（如望京街道/某某镇/乡）时 street 填该街道规范简体名、detail_address 填街道以下详细路名门牌；"
+    "无乡级街道时 street 置空、detail_address 含完整详细地址。约半数样本含乡级街道（street 非空）。"
     "金标一律用规范简体；缺失字段金标置空字符串；电话号码为11位且以1开头。"
     "严格只输出 JSON 数组，不要任何解释或 Markdown 代码块。"
 )
@@ -45,7 +47,7 @@ USER_TEMPLATE = (
     '{{"text":"不规范原始文本","category":"噪声类别(standard/traditional/trad_simp_mix/emoji/special_symbols/'
     'english_mix/fullwidth/incomplete_province/incomplete_district/typo/glued_colloquial/sender_interference/negation_override)",'
     '"recipient_name":"规范简体姓名","phone":"11位手机号","province":"省级(规范简体)",'
-    '"city":"地级市(直辖市填市名)","district":"区县(缺失则空串)","detail_address":"详细街道门牌(规范简体)"}}\n'
+    '"city":"地级市(直辖市填市名)","district":"区县(缺失则空串)","street":"乡级行政街道(望京街道/镇/乡,无则空串)","detail_address":"街道以下详细路名门牌(规范简体)"}}\n'
     "要求：地区尽量分散不重复；姓名含常见名与生僻名/复姓；text 必须真的体现该 category 的噪声；"
     "金标字段必须能从 text 推断或还原（错别字类金标为正确字）。只输出 JSON 数组。"
 )

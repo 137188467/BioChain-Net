@@ -17,7 +17,7 @@ from src.features.text_normalizer import normalize
 from src.pipeline.runtime import BioChainRuntime
 from src.ui.server import network_snapshot
 
-FIELDS = ("recipient_name", "phone", "province", "city", "district", "detail_address")
+FIELDS = ("recipient_name", "phone", "province", "city", "district", "street", "detail_address")
 
 
 def evaluate(data_path: str, train_count: int, train_seed: int, epochs: int,

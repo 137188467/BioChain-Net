@@ -1,1 +1,1 @@
-{"running": false, "phase": "done", "epochs": 3, "samples": 786, "head_loss": 14.5886, "epoch": 3, "step": 2358, "head_step": 2358, "elapsed_ms": 220190.9, "total_steps": 2358, "head_total": 2358, "active_synapses": 38640, "updated_at": 1796874499.0267904}
+{"running": false, "phase": "done", "epochs": 3, "samples": 351, "head_loss": 47.1505, "epoch": 3, "step": 1053, "head_step": 1053, "elapsed_ms": 221559.7, "total_steps": 1053, "head_total": 1053, "active_synapses": 32662, "updated_at": 1796887771.0556054}

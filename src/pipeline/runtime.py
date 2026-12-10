@@ -233,7 +233,7 @@ class BioChainRuntime:
         if eval_fields is None:
             if adapter.task_name == "recipient_extraction":
                 fields_to_check: Tuple[str, ...] = (
-                    "recipient_name", "phone", "province", "city", "district", "detail_address"
+                    "recipient_name", "phone", "province", "city", "district", "street", "detail_address"
                 )
             else:
                 fields_to_check = tuple(k for k, _ in adapter.target_slots(self.vocab))
