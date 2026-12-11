@@ -204,6 +204,17 @@ class BioChainV2Model(nn.Module):
         return merged
 
     @torch.no_grad()
+    def prepare_for_inference(self, dtype: torch.dtype | None = None) -> None:
+        """Losslessly fold plastic bypasses and optionally cast weights to native inference dtype."""
+        self.eval()
+        for module in self.modules():
+            if isinstance(module, PlasticLoRALinear):
+                module.merge_into_slow_weights()
+                module.plastic_enabled = False
+        if dtype is not None:
+            self.to(dtype=dtype)
+
+    @torch.no_grad()
     def generate(
         self,
         prompt_ids: torch.Tensor,
@@ -298,15 +309,16 @@ class BioChainV2Model(nn.Module):
         confidence = torch.exp(mean_lp).clamp(min=0.0, max=1.0)
         return seq, confidence
 
-    @torch.no_grad()
+    @torch.inference_mode()
     def generate_cached(
         self,
         prompt_tensor: torch.Tensor,
         prompt_lengths: torch.Tensor,
         min_prompt_len: int,
         max_new_bytes: int = 256,
+        sync_every: int = 1,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Exact O(T) incremental cached greedy decoding (KV-Cache + DeltaMem M_t + Conv1d buffer)."""
+        """Exact O(T) incremental cached greedy decoding (Static KV-Cache + DeltaMem M_t + Conv1d buffer)."""
         self.eval()
         bsz, max_prompt_len = prompt_tensor.shape
         device = prompt_tensor.device
@@ -323,13 +335,38 @@ class BioChainV2Model(nn.Module):
         byte_emb = self.patch_encoder.byte_embedding(prefix)
         conv_out, enc_conv_state = self.patch_encoder.local_conv.forward_with_cache(byte_emb, None)
         byte_hidden = self.patch_encoder.local_norm(byte_emb + conv_out)
+        act_dtype = byte_hidden.dtype
 
         n_complete = t0 // p
-        pending_bytes = byte_hidden[:, n_complete * p :, :]
-        block_caches: list[Any] = [None] * len(self.blocks)
+        rem_start = n_complete * p
+        pending_list: list[torch.Tensor] = (
+            [byte_hidden[:, rem_start + i : rem_start + i + 1, :] for i in range(t0 - rem_start)]
+            if rem_start < t0
+            else []
+        )
+
+        # Pre-allocate static KV-cache buffers for slow GQA blocks to eliminate per-step torch.cat
+        max_patches = (total_cap // p) + 2
+        head_dim = d // self.config.n_heads
+        block_caches: list[Any] = []
+        for block in self.blocks:
+            if isinstance(block, SlowTransformerBlock):
+                k_buf = torch.empty(
+                    (bsz, self.config.n_kv_heads, max_patches, head_dim),
+                    device=device,
+                    dtype=act_dtype,
+                )
+                v_buf = torch.empty(
+                    (bsz, self.config.n_kv_heads, max_patches, head_dim),
+                    device=device,
+                    dtype=act_dtype,
+                )
+                block_caches.append((k_buf, v_buf, 0))
+            else:
+                block_caches.append(None)
 
         if n_complete > 0:
-            grouped = byte_hidden[:, : n_complete * p, :].reshape(bsz, n_complete, p * d)
+            grouped = byte_hidden[:, :rem_start, :].reshape(bsz, n_complete, p * d)
             h = self.patch_encoder.patch_norm(self.patch_encoder.patch_proj(grouped))
             for bi, block in enumerate(self.blocks):
                 h, block_caches[bi] = block.forward_with_cache(h, block_caches[bi])
@@ -337,10 +374,10 @@ class BioChainV2Model(nn.Module):
             last_patch_hidden = patch_hidden[:, -1:, :]
         else:
             patch_hidden = byte_hidden.new_empty((bsz, 0, d))
-            last_patch_hidden = self.byte_decoder.bos_patch.expand(bsz, 1, d).to(byte_hidden.dtype)
+            last_patch_hidden = self.byte_decoder.bos_patch.expand(bsz, 1, d).to(act_dtype)
 
         # Prefill local byte decoder
-        bos = self.byte_decoder.bos_patch.expand(bsz, 1, d).to(byte_hidden.dtype)
+        bos = self.byte_decoder.bos_patch.expand(bsz, 1, d).to(act_dtype)
         shifted = torch.cat([bos, patch_hidden], dim=1)
         bpos = torch.arange(t0, device=device, dtype=torch.long)
         cidx = torch.clamp((bpos + 1) // p, max=shifted.shape[1] - 1)
@@ -349,29 +386,37 @@ class BioChainV2Model(nn.Module):
         ref_out, dec_conv_state = self.byte_decoder.refine_conv.forward_with_cache(fused, None)
         last_logits = self.byte_decoder.lm_head(self.byte_decoder.out_norm(fused + ref_out))[:, -1, :]
 
+        # Pre-slice per-offset position embeddings [p, 1, 1, d] to avoid per-step tensor creation
+        pos_emb_slices = [
+            self.byte_decoder.pos_in_patch.weight[i].to(act_dtype).view(1, 1, d) for i in range(p)
+        ]
+
         # 2. Incremental 1-byte decode loop (backbone called only every p bytes!)
         finished = torch.zeros(bsz, dtype=torch.bool, device=device)
         logprob_sum = torch.zeros(bsz, dtype=torch.float32, device=device)
         gen_steps = torch.zeros(bsz, dtype=torch.float32, device=device)
+        pad_tok = torch.full((bsz,), PAD_ID, dtype=torch.long, device=device)
+        zero_lp = torch.zeros(bsz, dtype=torch.float32, device=device)
+        check_step = max(1, int(sync_every))
 
-        for pos in range(t0, total_cap):
+        for step_idx, pos in enumerate(range(t0, total_cap), start=1):
             log_probs = F.log_softmax(last_logits.float(), dim=-1)
             next_tok = torch.argmax(log_probs, dim=-1)
             tok_lp = log_probs.gather(-1, next_tok.unsqueeze(-1)).squeeze(-1)
 
             in_gen = pos >= prompt_lengths
             active = in_gen & (~finished)
-            logprob_sum = logprob_sum + torch.where(active, tok_lp, torch.zeros_like(tok_lp))
+            logprob_sum = logprob_sum + torch.where(active, tok_lp, zero_lp)
             gen_steps = gen_steps + active.float()
 
             written = torch.where(
                 in_gen,
-                torch.where(finished, torch.full_like(next_tok, PAD_ID), next_tok),
+                torch.where(finished, pad_tok, next_tok),
                 seq[:, pos],
             )
             seq[:, pos] = written
             finished = finished | (in_gen & (next_tok == EOS_ID))
-            if torch.all(finished) or pos == total_cap - 1:
+            if pos == total_cap - 1 or (step_idx % check_step == 0 and torch.all(finished)):
                 seq = seq[:, : pos + 1]
                 break
 
@@ -379,20 +424,22 @@ class BioChainV2Model(nn.Module):
             emb_1 = self.patch_encoder.byte_embedding(tok_in)
             conv_1, enc_conv_state = self.patch_encoder.local_conv.forward_with_cache(emb_1, enc_conv_state)
             bh_1 = self.patch_encoder.local_norm(emb_1 + conv_1)
-            pending_bytes = torch.cat([pending_bytes, bh_1], dim=1)
+            pending_list.append(bh_1)
 
-            if pending_bytes.shape[1] == p:
-                new_patch = self.patch_encoder.patch_norm(
-                    self.patch_encoder.patch_proj(pending_bytes.reshape(bsz, 1, p * d))
+            if len(pending_list) == p:
+                grouped_1 = (
+                    pending_list[0].reshape(bsz, 1, d)
+                    if p == 1
+                    else torch.cat(pending_list, dim=1).reshape(bsz, 1, p * d)
                 )
-                pending_bytes = pending_bytes[:, 0:0, :]
+                pending_list.clear()
+                new_patch = self.patch_encoder.patch_norm(self.patch_encoder.patch_proj(grouped_1))
                 h = new_patch
                 for bi, block in enumerate(self.blocks):
                     h, block_caches[bi] = block.forward_with_cache(h, block_caches[bi])
                 last_patch_hidden = self.backbone_norm(h)
 
-            offset_t = torch.full((1,), pos % p, device=device, dtype=torch.long)
-            aligned_1 = last_patch_hidden + self.byte_decoder.pos_in_patch(offset_t).unsqueeze(0)
+            aligned_1 = last_patch_hidden + pos_emb_slices[pos % p]
             fused_1 = self.byte_decoder.fuse_proj(torch.cat([bh_1, aligned_1], dim=-1))
             ref_1, dec_conv_state = self.byte_decoder.refine_conv.forward_with_cache(fused_1, dec_conv_state)
             last_logits = self.byte_decoder.lm_head(self.byte_decoder.out_norm(fused_1 + ref_1))[:, 0, :]

@@ -47,6 +47,10 @@ class CausalByteConv1d(nn.Module):
         seq_len = x.shape[1]
         pad_k = self.kernel_size - 1
         w = self.depthwise.weight.squeeze(1)  # [D, K]
+        if seq_len == 1 and conv_state is not None and self.kernel_size == 3:
+            out = conv_state[:, 0:1, :] * w[:, 0] + conv_state[:, 1:2, :] * w[:, 1] + x * w[:, 2]
+            new_state = torch.cat([conv_state[:, 1:2, :], x], dim=1)
+            return self.pointwise(F.silu(out)), new_state
         if conv_state is None:
             h = F.pad(x, (0, 0, pad_k, 0))
         else:

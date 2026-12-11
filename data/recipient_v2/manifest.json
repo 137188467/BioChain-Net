@@ -7,12 +7,12 @@
     "disjoint_blind_rare_names": 24
   },
   "counts": {
-    "train": 20462,
+    "train": 24462,
     "val": 600,
     "blind_test": 1200
   },
   "sha256": {
-    "train": "5371cf4284315548ed7836c539ba6e89c9e483d46fbcac0b61191b2c5ee3b3f4",
+    "train": "31a3d0b828827ab9c35705953cf8b6d6c06119dbf2a69e83b6c6f42f9292583b",
     "val": "534f7db66deead8214231e8ce8c2c8b14ee335435ee6fcf07c90b1d8110f6315",
     "blind_test": "2b6d6b736d5dfd7e74c209b0d44467b153189f483c9cbc7a8788816e8446aba2"
   },

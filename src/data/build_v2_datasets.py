@@ -245,12 +245,114 @@ def _make_phone(rng: random.Random, mode: str) -> tuple[str, str]:
     return corrupt_phone_to_noisy(canon, rng), canon
 
 
+_ROAD_PREFIXES = [
+    "高新", "中关村", "人民", "解放", "和平", "文化", "清华", "五四", "长虹", "复兴",
+    "华兴", "金光", "庆阳", "中山", "建设", "科技", "滨海", "长江", "长安", "天府",
+    "芙蓉", "延安", "建国", "碧波", "文三", "文二", "学院", "知春", "朝阳", "望京",
+    "科苑", "深南", "北环", "南山", "前海", "滨江", "江南", "淮海", "南京", "世纪",
+    "东方", "华夏", "博爱", "信义", "忠孝", "敦化", "光复", "新华", "东风", "青年",
+    "红旗", "胜利", "团结", "光明", "银海", "金沙", "翠湖", "龙翔", "凤起", "春风",
+]
+_ROAD_MID = ["", "", "", "南", "北", "东", "西", "中", "南一", "北二", "东三", "中二", "三", "五"]
+_ROAD_SUFFIXES = ["路", "路", "大道", "大街", "街", "道", "马路", "北段", "南段", "西段"]
+
+_PARK_PREFIXES = [
+    "东部", "西部", "南部", "北部", "张江", "中关村", "天府", "光谷", "滨海", "前海",
+    "高新", "临港", "漕河泾", "未来", "智慧", "数字", "创意", "国际", "金融", "商务",
+    "世纪", "现代", "环球", "万科", "保利", "华润", "绿地", "龙湖", "招商", "恒大",
+    "星河", "云谷", "梦想", "启迪", "联东", "金地", "碧桂园", "阳光", "锦绣", "翡翠",
+]
+_PARK_TYPES = [
+    "软件园", "科技园", "高科技园区", "创业园", "产业园", "工业园", "现代城", "商业中心",
+    "国际广场", "万达广场", "时代广场", "金融中心", "商务大厦", "科技大厦", "中心大厦",
+    "花园", "小区", "公馆", "华府", "新村", "家园", "公寓", "中心", "大厦", "广场",
+]
+_EN_TAGS = ["SOHO", "CBD", "IT", "AI", "VIP", "A", "B", "C", "D", "E", "T1", "T2", "G1"]
+
+_STREET_ROOTS = [
+    "粤海", "望京", "中关村", "解放碑", "开源", "瓶窑", "广武门", "南街", "五道口",
+    "西湖", "陆家嘴", "徐家汇", "天河", "车公庙", "高新", "梅林", "蛇口", "新街口",
+    "夫子庙", "观前", "春熙路", "锦里", "光谷", "橘子洲", "和平", "团结", "振兴",
+    "福山", "张江", "古荡", "翠苑", "三墩", "双井", "三里屯", "亚运村", "上地", "西二旗",
+    "龙华", "民治", "坂田", "西乡", "沙井", "南头", "桂城", "大良", "虎门", "长安",
+]
+
+
+def _make_open_street(rng: random.Random) -> str:
+    if rng.random() < 0.45:
+        return rng.choice(_STREETS)
+    root = rng.choice(_STREET_ROOTS)
+    suffix = rng.choice(["街道", "街道", "街道", "镇", "乡", "里"])
+    return f"{root}{suffix}"
+
+
+def _make_open_road(rng: random.Random) -> str:
+    if rng.random() < 0.35:
+        return rng.choice(_ROADS)
+    prefix = rng.choice(_ROAD_PREFIXES)
+    mid = rng.choice(_ROAD_MID)
+    suf = rng.choice(_ROAD_SUFFIXES)
+    if suf.endswith("段"):
+        return f"{prefix}大道{suf}"
+    return f"{prefix}{mid}{suf}"
+
+
+def _make_open_building(rng: random.Random) -> str:
+    if rng.random() < 0.3:
+        return rng.choice(_BUILDINGS)
+    p = rng.choice(_PARK_PREFIXES)
+    t = rng.choice(_PARK_TYPES)
+    if rng.random() < 0.15:
+        return f"{rng.choice(_EN_TAGS[:3])}{t}"
+    return f"{p}{t}"
+
+
 def _make_detail(rng: random.Random) -> str:
-    road = rng.choice(_ROADS)
+    """Generate diverse detail_address granularities so the model never hallucinates buildings/rooms."""
+    road = _make_open_road(rng)
     num = rng.randint(1, 1899)
-    bldg = rng.choice(_BUILDINGS)
+    style = rng.random()
+
+    # 1. Short road + door number only (22%): e.g. "国贸大道88号", "天府大道北段18号"
+    if style < 0.22:
+        return f"{road}{num}号"
+
+    # 2. Road + door + park/building name WITHOUT room/unit (28%): e.g. "建国路88号SOHO现代城", "文三路90号东部软件园"
+    if style < 0.50:
+        bldg = _make_open_building(rng)
+        if rng.random() < 0.35:
+            # Park before road: e.g. "张江高科技园区碧波路690号"
+            return f"{bldg}{road}{num}号"
+        tail = ""
+        if rng.random() < 0.35:
+            tail = rng.choice([
+                f"{rng.choice(['A', 'B', 'C', 'D'])}座",
+                f"{rng.randint(1, 30)}楼",
+                f"{rng.randint(1, 15)}号楼",
+                f"{rng.choice(['一', '二', '三'])}期",
+            ])
+        return f"{road}{num}号{bldg}{tail}"
+
+    # 3. Lane/alley style (10%): e.g. "博爱三路108巷15弄8号", "和平路32弄6号3楼A座"
+    if style < 0.60:
+        lane = rng.randint(1, 320)
+        sub = rng.randint(1, 45)
+        door = rng.randint(1, 99)
+        if rng.random() < 0.5:
+            return f"{road}{lane}巷{sub}弄{door}号"
+        return f"{road}{lane}弄{door}号{rng.randint(1, 18)}楼{rng.choice(['A座', 'B座', 'C座', ''])}"
+
+    # 4. Full address with building + unit/room (40%)
+    bldg = _make_open_building(rng)
+    unit_part = rng.choice([
+        f"{rng.randint(1, 12)}栋{rng.randint(1, 4)}单元",
+        f"{rng.randint(1, 12)}号楼",
+        f"{rng.choice(['A', 'B', 'C', 'D'])}座",
+        f"{rng.randint(1, 20)}楼",
+        "",
+    ])
     room = f"{rng.randint(1, 28)}{rng.randint(1, 12):02d}室"
-    return f"{road}{num}号{bldg}{room}"
+    return f"{road}{num}号{bldg}{unit_part}{room}"
 
 
 def generate_sft_example(
@@ -267,7 +369,7 @@ def generate_sft_example(
         prov, city, dist = rng.choice(m_triples)
 
     name = _sample_diverse_name(rng, name_pool)
-    street = rng.choice(_STREETS) if rng.random() < 0.45 else ""
+    street = _make_open_street(rng) if rng.random() < 0.40 else ""
     detail = _make_detail(rng)
 
     # Default phone
@@ -279,12 +381,40 @@ def generate_sft_example(
     full_addr_clean = f"{addr_prefix}{street}{detail}"
 
     if category == "standard":
+        postcode = _rand_digits(rng, 6)
         tmpl = rng.choice([
             f"收件人：{name}，电话：{raw_phone}，地址：{full_addr_clean}",
+            f"收件人: {name} 电话: {raw_phone} 地址: {full_addr_clean}",
             f"{full_addr_clean}，{name}，{raw_phone}",
             f"姓名：{name} 手机：{raw_phone} 收货地址：{full_addr_clean}",
+            f"{name} {raw_phone} {full_addr_clean}",
+            f"{name}，{raw_phone}，{full_addr_clean}",
+            f"{name}，{raw_phone}，{full_addr_clean}，邮编：{postcode}",
+            f"【收货人】{name}【电话】{raw_phone}【地址】{full_addr_clean}",
+            f"收件：{name} {raw_phone} {full_addr_clean}",
+            f"{name}\n{raw_phone}\n{full_addr_clean}",
         ])
         raw_text = tmpl
+    elif category == "free_format":
+        # Diverse real-world unstructured formats (spaces, brackets, colons, newlines, postcodes, prefixes)
+        if rng.random() < 0.4:
+            raw_phone, canon_phone = _make_phone(rng, rng.choice(["mobile_corrupted", "v700_ext", "mobile_ext", "landline"]))
+        postcode = _rand_digits(rng, 6)
+        raw_text = rng.choice([
+            f"{name} {raw_phone} {full_addr_clean}",
+            f"{full_addr_clean} {name} {raw_phone}",
+            f"{name} {raw_phone} {full_addr_clean} ({postcode})",
+            f"{name}，{raw_phone}，{full_addr_clean}，邮编：{postcode}",
+            f"收件人: {name} 电话: {raw_phone} 地址: {full_addr_clean}",
+            f"【收货人】{name}【电话】{raw_phone}【地址】{full_addr_clean}",
+            f"【收件人】{name} 【手机号】{raw_phone} 【收货地址】{full_addr_clean}",
+            f"隐私号配送：{name} {raw_phone} {full_addr_clean}",
+            f"收件：{name} {raw_phone} {full_addr_clean}",
+            f"发货给{name}，{raw_phone}，{full_addr_clean}",
+            f"收件人：{name}\n手机：{raw_phone}\n地址：{full_addr_clean}",
+            f"{name}\n{raw_phone}\n{full_addr_clean}",
+            f"收货人：{name}联系电话：{raw_phone}详细地址：{full_addr_clean}",
+        ])
     elif category == "traditional":
         raw_text = f"收件人：{name}，电话：{raw_phone}，地址：{full_addr_clean}".translate(_SIMP_TO_TRAD_EXT)
     elif category == "trad_simp_mix":
@@ -317,9 +447,9 @@ def generate_sft_example(
             if right in raw_addr:
                 raw_addr = raw_addr.replace(right, wrong, 1)
                 applied = True
-                break
+                if rng.random() < 0.65:
+                    break
         if not applied:
-            # Pick a known typo-able province/detail
             prov, city, dist = rng.choice([
                 ("海南省", "海口市", "龙华区"),
                 ("福建省", "福州市", "鼓楼区"),
@@ -327,15 +457,23 @@ def generate_sft_example(
                 ("浙江省", "杭州市", "余杭区"),
                 ("北京市", "北京市", "海淀区"),
             ])
-            street = "南街街道" if rng.random() < 0.5 else ""
-            detail = f"国贸大道{rng.randint(10, 999)}号科技园B座{rng.randint(101, 909)}室"
+            street = _make_open_street(rng) if rng.random() < 0.4 else ""
+            detail = _make_detail(rng)
             raw_addr = f"{prov if prov == city else prov + city}{dist}{street}{detail}"
             for right, wrong in _TYPO_RULES:
                 if right in raw_addr:
                     raw_addr = raw_addr.replace(right, wrong, 1)
                     if rng.random() < 0.5:
                         break
-        raw_text = f"寄到{raw_addr}，收件人{name}，电话{raw_phone}"
+        if rng.random() < 0.35:
+            raw_phone, canon_phone = _make_phone(rng, "mobile_corrupted")
+        raw_text = rng.choice([
+            f"寄到{raw_addr}，收件人{name}，电话{raw_phone}",
+            f"发货给{name}，{raw_phone}，{raw_addr}",
+            f"{name} {raw_phone} {raw_addr}",
+        ])
+        if rng.random() < 0.3:
+            raw_text = raw_text.translate(_SIMP_TO_TRAD_EXT)
     elif category == "glued_colloquial":
         raw_text = f"你好请寄个快递去{full_addr_clean}联系人{name}手机号{raw_phone}谢谢老板"
     elif category == "sender_interference":
@@ -356,13 +494,18 @@ def generate_sft_example(
         o_name = rng.choice(_COMMON_NAMES)
         while o_name == name:
             o_name = rng.choice(_COMMON_NAMES)
-        o_phone, _ = _make_phone(rng, rng.choice(["standard", "v700_ext"]))
+        s_name = rng.choice(_COMMON_NAMES)
+        while s_name in (name, o_name):
+            s_name = rng.choice(_COMMON_NAMES)
+        s_phone, _ = _make_phone(rng, "standard")
+        o_phone, _ = _make_phone(rng, rng.choice(["standard", "v700_ext", "mobile_ext"]))
         raw_phone, canon_phone = _make_phone(rng, rng.choice(["standard", "v700_ext", "mobile_ext"]))
         o_addr = f"{o_prov if o_prov == o_city else o_prov + o_city}{o_dist}{_make_detail(rng)}"
         tmpl = rng.choice([
             f"不要寄给{o_name}（{o_phone}，{o_addr}）了，改寄给{name}，电话{raw_phone}，地址{full_addr_clean}",
             f"之前发给{o_name}的取消，不要寄给她了，改成{name}，手机{raw_phone}，送到{full_addr_clean}",
             f"原收件人{o_name}（{o_phone}）失效，改联系{name}，{raw_phone}，地址：{full_addr_clean}",
+            f"寄件人{s_name}{s_phone}。注意不要寄给{o_name}({o_phone}，{o_city}{o_dist})了，全部改成{name}收，虚拟号{raw_phone}，{full_addr_clean}",
         ])
         raw_text = tmpl
         if rng.random() < 0.35:
@@ -374,7 +517,10 @@ def generate_sft_example(
         raw_text = rng.choice([
             f"收件人：{name}，电话：{raw_phone}，地址：{full_addr_clean}，邮编{postcode}",
             f"联系人{name} 隐私号{raw_phone} 送到{full_addr_clean}",
+            f"隐私号配送：{name} {raw_phone} {full_addr_clean}",
+            f"收件：{name} 固话 {raw_phone} {full_addr_clean}",
             f"{full_addr_clean} {name} 联系{raw_phone}",
+            f"{name} {raw_phone} {full_addr_clean}",
         ])
     elif category == "masked_privacy":
         # Privacy masking with anti-hallucination: preserve '*' count and position, strip decorative '★'
@@ -448,6 +594,7 @@ def build_recipient_v2_splits(
 
     categories = [
         ("standard", 8),
+        ("free_format", 20),
         ("traditional", 8),
         ("trad_simp_mix", 7),
         ("fullwidth", 7),

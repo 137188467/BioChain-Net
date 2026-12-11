@@ -14,13 +14,33 @@ from src.model.plastic_adapter import PlasticLoRALinear
 
 
 class RotaryEmbedding(nn.Module):
-    """Rotary Position Embedding (RoPE) precomputed dynamically per sequence length."""
+    """Rotary Position Embedding (RoPE) with dynamic cos/sin table caching."""
 
     def __init__(self, head_dim: int, theta: float = 10000.0) -> None:
         super().__init__()
         self.head_dim = head_dim
         inv_freq = 1.0 / (theta ** (torch.arange(0, head_dim, 2, dtype=torch.float32) / head_dim))
         self.register_buffer("inv_freq", inv_freq, persistent=False)
+        self._cos_cache: torch.Tensor | None = None
+        self._sin_cache: torch.Tensor | None = None
+        self._cache_len: int = 0
+
+    def _ensure_cache(self, needed: int, device: torch.device, dtype: torch.dtype) -> None:
+        if (
+            self._cos_cache is not None
+            and self._sin_cache is not None
+            and self._cache_len >= needed
+            and self._cos_cache.device == device
+            and self._cos_cache.dtype == dtype
+        ):
+            return
+        alloc_len = max(512, needed)
+        positions = torch.arange(alloc_len, device=device, dtype=torch.float32)
+        freqs = torch.outer(positions, self.inv_freq.to(device))
+        emb = torch.cat([freqs, freqs], dim=-1)
+        self._cos_cache = emb.cos().to(dtype)[None, None, :, :]
+        self._sin_cache = emb.sin().to(dtype)[None, None, :, :]
+        self._cache_len = alloc_len
 
     def forward(
         self,
@@ -29,12 +49,10 @@ class RotaryEmbedding(nn.Module):
         dtype: torch.dtype,
         offset: int = 0,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        positions = torch.arange(offset, offset + seq_len, device=device, dtype=torch.float32)
-        freqs = torch.outer(positions, self.inv_freq.to(device))
-        emb = torch.cat([freqs, freqs], dim=-1)
-        cos = emb.cos().to(dtype)[None, None, :, :]
-        sin = emb.sin().to(dtype)[None, None, :, :]
-        return cos, sin
+        end = offset + seq_len
+        self._ensure_cache(end, device, dtype)
+        assert self._cos_cache is not None and self._sin_cache is not None
+        return self._cos_cache[:, :, offset:end, :], self._sin_cache[:, :, offset:end, :]
 
 
 def _rotate_half(x: torch.Tensor) -> torch.Tensor:
@@ -110,36 +128,72 @@ class GroupedQueryAttention(nn.Module):
     def forward_with_cache(
         self,
         x: torch.Tensor,
-        past_kv: tuple[torch.Tensor, torch.Tensor] | None = None,
-    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+        past_kv: tuple[torch.Tensor, torch.Tensor] | tuple[torch.Tensor, torch.Tensor, int] | None = None,
+    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor] | tuple[torch.Tensor, torch.Tensor, int]]:
         bsz, seq_len, _ = x.shape
         q = self.q_proj(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
         k = self.k_proj(x).view(bsz, seq_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(bsz, seq_len, self.n_kv_heads, self.head_dim).transpose(1, 2)
 
-        offset = past_kv[0].shape[2] if past_kv is not None else 0
+        is_static = past_kv is not None and len(past_kv) == 3
+        if is_static:
+            k_buf, v_buf, cur_len = past_kv  # type: ignore[misc]
+            offset = cur_len
+        else:
+            offset = past_kv[0].shape[2] if past_kv is not None else 0
+
         cos, sin = self.rope(seq_len, x.device, q.dtype, offset=offset)
         q, k = apply_rope(q, k, cos, sin)
 
-        if past_kv is not None:
-            k = torch.cat([past_kv[0], k], dim=2)
-            v = torch.cat([past_kv[1], v], dim=2)
-        new_kv = (k, v)
+        if is_static:
+            k_buf, v_buf, cur_len = past_kv  # type: ignore[misc]
+            new_len = cur_len + seq_len
+            k_buf[:, :, cur_len:new_len, :] = k
+            v_buf[:, :, cur_len:new_len, :] = v
+            k_all = k_buf[:, :, :new_len, :]
+            v_all = v_buf[:, :, :new_len, :]
+            new_kv: tuple[torch.Tensor, torch.Tensor] | tuple[torch.Tensor, torch.Tensor, int] = (k_buf, v_buf, new_len)
+            is_causal_attn = (cur_len == 0 and seq_len > 1)
+        else:
+            if past_kv is not None:
+                k_all = torch.cat([past_kv[0], k], dim=2)
+                v_all = torch.cat([past_kv[1], v], dim=2)
+            else:
+                k_all, v_all = k, v
+            new_kv = (k_all, v_all)
+            is_causal_attn = (past_kv is None and seq_len > 1)
 
         if self.kv_repeat > 1:
-            k_attn = k.repeat_interleave(self.kv_repeat, dim=1)
-            v_attn = v.repeat_interleave(self.kv_repeat, dim=1)
+            try:
+                attn_out = F.scaled_dot_product_attention(
+                    q,
+                    k_all,
+                    v_all,
+                    attn_mask=None,
+                    dropout_p=0.0,
+                    is_causal=is_causal_attn,
+                    enable_gqa=True,
+                )
+            except TypeError:
+                k_attn = k_all.repeat_interleave(self.kv_repeat, dim=1)
+                v_attn = v_all.repeat_interleave(self.kv_repeat, dim=1)
+                attn_out = F.scaled_dot_product_attention(
+                    q,
+                    k_attn,
+                    v_attn,
+                    attn_mask=None,
+                    dropout_p=0.0,
+                    is_causal=is_causal_attn,
+                )
         else:
-            k_attn, v_attn = k, v
-
-        attn_out = F.scaled_dot_product_attention(
-            q,
-            k_attn,
-            v_attn,
-            attn_mask=None,
-            dropout_p=0.0,
-            is_causal=(past_kv is None and seq_len > 1),
-        )
+            attn_out = F.scaled_dot_product_attention(
+                q,
+                k_all,
+                v_all,
+                attn_mask=None,
+                dropout_p=0.0,
+                is_causal=is_causal_attn,
+            )
         attn_out = attn_out.transpose(1, 2).contiguous().view(bsz, seq_len, self.d_model)
         return self.o_proj(attn_out), new_kv
 
@@ -193,8 +247,8 @@ class SlowTransformerBlock(nn.Module):
     def forward_with_cache(
         self,
         x: torch.Tensor,
-        past_kv: tuple[torch.Tensor, torch.Tensor] | None = None,
-    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+        past_kv: tuple[torch.Tensor, torch.Tensor] | tuple[torch.Tensor, torch.Tensor, int] | None = None,
+    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor] | tuple[torch.Tensor, torch.Tensor, int]]:
         attn_out, new_kv = self.attn.forward_with_cache(self.norm1(x), past_kv=past_kv)
         x = x + attn_out
         x = x + self.ffn(self.norm2(x))

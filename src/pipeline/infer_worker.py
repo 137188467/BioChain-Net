@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 
 from src.pipeline.infer import infer_single, load_model_from_config
 
@@ -15,13 +16,17 @@ def main() -> None:
     parser.add_argument("--checkpoint", default="checkpoints/sft_v2_base.pt")
     args = parser.parse_args()
 
-    model, dm = load_model_from_config(args.config, args.checkpoint)
+    model, dm = load_model_from_config(args.config, args.checkpoint, optimize_for_inference=True)
+    # Warm up ROCm/CUDA kernels once at startup so the first user request is fast
+    if dm.info.backend in ("rocm", "cuda", "npu"):
+        infer_single(model, "收件人：测试，13800138000，北京市朝阳区", dm.info.device, max_new_bytes=16)
     print(
         json.dumps(
             {
                 "ready": True,
                 "backend": dm.info.backend,
                 "device": dm.info.name,
+                "dtype": str(next(model.parameters()).dtype),
                 "arch_hash": model.arch_hash,
                 "checkpoint": args.checkpoint,
             },
@@ -39,7 +44,10 @@ def main() -> None:
             text = str(req.get("text") or "")
             task = str(req.get("task") or "recipient_extraction")
             think = bool(req.get("think") or False)
-            res = infer_single(model, text, dm.info.device, task_name=task, enable_think=think, max_new_bytes=256)
+            max_bytes = int(req.get("max_new_bytes") or 256)
+            t_req = time.perf_counter()
+            res = infer_single(model, text, dm.info.device, task_name=task, enable_think=think, max_new_bytes=max_bytes)
+            res["latency_ms"] = round((time.perf_counter() - t_req) * 1000.0, 1)
             print(json.dumps({"ok": True, "result": res}, ensure_ascii=False), flush=True)
         except Exception as exc:
             print(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False), flush=True)

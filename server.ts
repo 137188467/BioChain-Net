@@ -41,43 +41,80 @@ app.use((_req, res, next) => {
 
 const runtime = new BioChainRuntime();
 
-// Lazy persistent V2.0 pure-neural Python inference bridge (loads checkpoint once on demand)
-class V2NeuralBridge {
-  private proc: ChildProcessWithoutNullStreams | null = null;
-  private readyPromise: Promise<boolean> | null = null;
-  private pendingQueue: Array<{ resolve: (v: unknown) => void; reject: (e: Error) => void }> = [];
-  private meta: Record<string, unknown> | null = null;
+type ModelTier = "v2_small" | "v2_base";
 
-  private resolveBestCheckpoint(): { python: string; config: string; ckpt: string } | null {
+interface TierWorkerState {
+  proc: ChildProcessWithoutNullStreams | null;
+  readyPromise: Promise<boolean> | null;
+  pendingQueue: Array<{ resolve: (v: unknown) => void; reject: (e: Error) => void }>;
+  meta: Record<string, unknown> | null;
+}
+
+// Persistent per-tier V2.0 pure-neural Python inference bridge (pre-warmed at startup)
+class V2NeuralBridge {
+  private workers: Record<ModelTier, TierWorkerState> = {
+    v2_small: { proc: null, readyPromise: null, pendingQueue: [], meta: null },
+    v2_base: { proc: null, readyPromise: null, pendingQueue: [], meta: null },
+  };
+
+  private resolvePython(): string {
     const pyWin = path.join(ROOT, ".venv", "Scripts", "python.exe");
     const pyUnix = path.join(ROOT, ".venv", "bin", "python");
-    const python = fs.existsSync(pyWin) ? pyWin : fs.existsSync(pyUnix) ? pyUnix : "";
+    return fs.existsSync(pyWin) ? pyWin : fs.existsSync(pyUnix) ? pyUnix : "";
+  }
+
+  private resolveCheckpointForTier(tier: ModelTier): { python: string; config: string; ckpt: string; actualTier: ModelTier } | null {
+    const python = this.resolvePython();
     if (!python) return null;
-    const candidates = [
-      { config: "configs/model_v2_base.yaml", ckpt: "checkpoints/sft_v2_base.pt" },
-      { config: "configs/model_v2_base.yaml", ckpt: "checkpoints/multitask_v2_base.pt" },
-      { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/sft_v2_small.pt" },
-    ];
-    for (const c of candidates) {
-      if (fs.existsSync(path.join(ROOT, c.ckpt))) {
-        return { python, config: c.config, ckpt: c.ckpt };
+
+    const byTier: Record<ModelTier, Array<{ config: string; ckpt: string }>> = {
+      v2_small: [
+        { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/sft_v2_small.pt" },
+        { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/multitask_v2_small.pt" },
+        { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/consolidated_v2_small.pt" },
+      ],
+      v2_base: [
+        { config: "configs/model_v2_base.yaml", ckpt: "checkpoints/sft_v2_base.pt" },
+        { config: "configs/model_v2_base.yaml", ckpt: "checkpoints/multitask_v2_base.pt" },
+        { config: "configs/model_v2_base.yaml", ckpt: "checkpoints/consolidated_v2_base.pt" },
+      ],
+    };
+
+    const order: ModelTier[] = tier === "v2_base" ? ["v2_base", "v2_small"] : ["v2_small", "v2_base"];
+    for (const candidateTier of order) {
+      for (const c of byTier[candidateTier]) {
+        if (fs.existsSync(path.join(ROOT, c.ckpt))) {
+          return { python, config: c.config, ckpt: c.ckpt, actualTier: candidateTier };
+        }
       }
     }
     return null;
   }
 
-  private ensureStarted(): Promise<boolean> {
-    if (this.readyPromise) return this.readyPromise;
-    const target = this.resolveBestCheckpoint();
+  warmup(tier: ModelTier = "v2_small"): void {
+    void this.ensureStarted(tier).then((ok) => {
+      if (ok) {
+        const meta = this.workers[tier].meta;
+        console.log(
+          `[V2NeuralBridge] ${tier} 预热就绪 (${String(meta?.checkpoint || "")}, ${String(meta?.device || "")}, ${String(meta?.dtype || "")})`
+        );
+      }
+    });
+  }
+
+  private ensureStarted(tier: ModelTier): Promise<boolean> {
+    const slot = this.workers[tier];
+    if (slot.readyPromise) return slot.readyPromise;
+    const target = this.resolveCheckpointForTier(tier);
     if (!target) return Promise.resolve(false);
 
-    this.readyPromise = new Promise<boolean>((resolve) => {
+    slot.readyPromise = new Promise<boolean>((resolve) => {
       const child = spawn(
         target.python,
         ["-u", "-m", "src.pipeline.infer_worker", "--config", target.config, "--checkpoint", target.ckpt],
         { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] }
       );
-      this.proc = child;
+      slot.proc = child;
       const rl = readline.createInterface({ input: child.stdout });
       let initialized = false;
 
@@ -86,11 +123,11 @@ class V2NeuralBridge {
           const msg = JSON.parse(line);
           if (!initialized && msg.ready) {
             initialized = true;
-            this.meta = msg;
+            slot.meta = { ...msg, tier: target.actualTier };
             resolve(true);
             return;
           }
-          const waiter = this.pendingQueue.shift();
+          const waiter = slot.pendingQueue.shift();
           if (waiter) {
             if (msg.ok) waiter.resolve(msg.result);
             else waiter.reject(new Error(String(msg.error || "v2 infer error")));
@@ -101,26 +138,32 @@ class V2NeuralBridge {
       });
 
       child.on("exit", () => {
-        this.proc = null;
-        this.readyPromise = null;
+        slot.proc = null;
+        slot.readyPromise = null;
         if (!initialized) resolve(false);
-        while (this.pendingQueue.length > 0) {
-          this.pendingQueue.shift()?.reject(new Error("v2 worker exited"));
+        while (slot.pendingQueue.length > 0) {
+          slot.pendingQueue.shift()?.reject(new Error(`v2 worker (${tier}) exited`));
         }
       });
     });
-    return this.readyPromise;
+    return slot.readyPromise;
   }
 
-  async infer(text: string, task = "recipient_extraction", think = false): Promise<Record<string, unknown> | null> {
-    const ok = await this.ensureStarted();
-    if (!ok || !this.proc) return null;
+  async infer(
+    text: string,
+    task = "recipient_extraction",
+    think = false,
+    tier: ModelTier = "v2_base"
+  ): Promise<Record<string, unknown> | null> {
+    const ok = await this.ensureStarted(tier);
+    const slot = this.workers[tier];
+    if (!ok || !slot.proc) return null;
     return new Promise((resolve, reject) => {
-      this.pendingQueue.push({
-        resolve: (v) => resolve({ ...(v as Record<string, unknown>), worker_meta: this.meta }),
+      slot.pendingQueue.push({
+        resolve: (v) => resolve({ ...(v as Record<string, unknown>), worker_meta: slot.meta }),
         reject,
       });
-      this.proc!.stdin.write(JSON.stringify({ text, task, think }) + "\n");
+      slot.proc!.stdin.write(JSON.stringify({ text, task, think }) + "\n");
     });
   }
 }
@@ -171,16 +214,17 @@ app.get("/api/v2/presets", (_req, res) => {
 
 app.post("/api/v2/infer", async (req, res) => {
   try {
-    const body = req.body as { text?: unknown; task?: unknown; think?: unknown } | undefined;
+    const body = req.body as { text?: unknown; task?: unknown; think?: unknown; tier?: unknown } | undefined;
     const text = typeof body?.text === "string" ? body.text : "";
     const task = typeof body?.task === "string" ? body.task : "recipient_extraction";
     const think = Boolean(body?.think);
-    const neuralOut = text.trim() ? await v2Bridge.infer(text, task, think) : null;
+    const tier: ModelTier = body?.tier === "v2_small" ? "v2_small" : "v2_base";
+    const neuralOut = text.trim() ? await v2Bridge.infer(text, task, think, tier) : null;
     if (!neuralOut) {
       res.status(503).json({ error: "V2.0 pure-neural checkpoint or Python runtime not available" });
       return;
     }
-    res.json({ source: "v2_pure_neural_live", ...neuralOut });
+    res.json({ source: "v2_pure_neural_live", tier, ...neuralOut });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     res.status(500).json({ error: message });
@@ -191,26 +235,31 @@ app.post("/api/v2/sandbox", async (req, res) => {
   try {
     const body = req.body as { text?: unknown; tier?: unknown } | undefined;
     const text = typeof body?.text === "string" ? body.text : "";
-    const tier = body?.tier === "v2_base" ? "v2_base" : "v2_small";
+    const tier: ModelTier = body?.tier === "v2_base" ? "v2_base" : "v2_small";
     const analysis = analyzeSandboxInput(text, tier);
-    const neuralLive = text.trim() ? await v2Bridge.infer(text, "recipient_extraction", false).catch(() => null) : null;
+    const neuralLive = text.trim() ? await v2Bridge.infer(text, "recipient_extraction", false, tier).catch(() => null) : null;
     const legacyReference = !neuralLive && text.trim() ? runtime.extractRecipient(text) : null;
+    const workerMeta = (neuralLive?.worker_meta as Record<string, unknown> | undefined) || undefined;
+    const latencyMs = typeof neuralLive?.latency_ms === "number" ? neuralLive.latency_ms : null;
     res.json({
       ...analysis,
       execution_mode: neuralLive ? "v2_pure_neural_live" : analysis.execution_mode,
       execution_notice: neuralLive
-        ? `已连接本机 V2.0 纯神经检查点实时推理（零规则、零后处理，arch_hash=${String(neuralLive.arch_hash || "").slice(0, 12)}）。`
+        ? `已连接本机 V2.0 纯神经检查点实时推理（零规则、零后处理，tier=${String(workerMeta?.tier || tier)}，arch_hash=${String(neuralLive.arch_hash || "").slice(0, 12)}）。`
         : analysis.execution_notice,
       reference_preview: neuralLive
         ? {
             source: "v2_pure_neural_live",
+            tier: String(workerMeta?.tier || tier),
+            checkpoint: String(workerMeta?.checkpoint || ""),
+            latency_ms: latencyMs,
             fields: neuralLive.fields,
             thinking_mode: neuralLive.thinking_mode || "fast_direct",
             think_trace: neuralLive.think_trace || "",
             confidence: neuralLive.confidence,
             json_valid: neuralLive.json_valid,
             notes: [
-              `V2.0 纯神经端到端实时生成（置信度 ${neuralLive.confidence}，JSON 合法=${neuralLive.json_valid}，零规则清洗）。`,
+              `V2.0 纯神经端到端实时生成（档位 ${String(workerMeta?.tier || tier)}，耗时 ${latencyMs ?? "--"}ms，置信度 ${neuralLive.confidence}，JSON 合法=${neuralLive.json_valid}，零规则清洗）。`,
             ],
           }
         : analysis.matched_preset
@@ -279,4 +328,7 @@ app.post("/api/infer", (req, res) => {
 
 app.listen(PORT, HOST, () => {
   console.log(`BioChain-Net V2.0 研发验证工作台运行中: http://${HOST}:${PORT}`);
+  // Pre-warm default V2-Base and V2-Small inference workers in background to avoid cold-start delay
+  v2Bridge.warmup("v2_base");
+  v2Bridge.warmup("v2_small");
 });

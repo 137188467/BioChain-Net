@@ -8,6 +8,7 @@ STRICT COMPLIANCE:
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 import argparse
 import json
 from pathlib import Path
@@ -31,10 +32,14 @@ CANONICAL_KEYS: tuple[str, ...] = (
 )
 
 
+_TOKENIZER = ByteTokenizer()
+
+
 def load_model_from_config(
     config_path: str | Path,
     checkpoint_path: str | Path | None = None,
     device_manager: DeviceManager | None = None,
+    optimize_for_inference: bool = False,
 ) -> tuple[BioChainV2Model, DeviceManager]:
     with Path(config_path).open("r", encoding="utf-8") as fh:
         raw_cfg = yaml.safe_load(fh)
@@ -45,6 +50,9 @@ def load_model_from_config(
         payload = torch.load(checkpoint_path, map_location=dm.info.device, weights_only=False)
         model.load_verified_checkpoint(payload, strict=True)
     model.eval()
+    if optimize_for_inference:
+        infer_dtype = dm.info.amp_dtype if dm.info.backend in ("rocm", "cuda", "npu") else None
+        model.prepare_for_inference(dtype=infer_dtype)
     return model, dm
 
 
@@ -57,18 +65,20 @@ def infer_single(
     max_new_bytes: int = 256,
 ) -> dict[str, Any]:
     """Run 100% pure end-to-end neural extraction without any input or output rule rewrite."""
-    tokenizer = ByteTokenizer()
+    tokenizer = _TOKENIZER
     prompt_ids = tokenizer.build_prompt_ids(raw_text, task_name=task_name, enable_think=enable_think)
     prompt_tensor = torch.tensor([prompt_ids], dtype=torch.long, device=device)
     lengths_t = torch.tensor([len(prompt_ids)], dtype=torch.long, device=device)
-    use_amp = device.type in ("cuda", "npu")
-    amp_ctx = torch.autocast(device_type=device.type, dtype=torch.bfloat16) if use_amp else torch.no_grad()
+    param_dtype = next(model.parameters()).dtype
+    use_amp = device.type in ("cuda", "npu") and param_dtype == torch.float32
+    amp_ctx = torch.autocast(device_type=device.type, dtype=torch.bfloat16) if use_amp else nullcontext()
     with amp_ctx:
         full_ids, conf_tensor = model.generate_cached(
             prompt_tensor,
             lengths_t,
             min_prompt_len=len(prompt_ids),
             max_new_bytes=max_new_bytes,
+            sync_every=16,
         )
     generated_ids = full_ids[0, len(prompt_ids) - 1 :].detach().cpu().tolist()
     think_text, json_text = tokenizer.extract_json_payload(generated_ids)
@@ -104,7 +114,7 @@ def infer_batch(
     use_bf16: bool = True,
 ) -> list[dict[str, Any]]:
     """Pure end-to-end batched neural extraction (sorted by prompt length for minimal padding)."""
-    tokenizer = ByteTokenizer()
+    tokenizer = _TOKENIZER
     indexed_prompts: list[tuple[int, list[int]]] = []
     for idx, (raw_text, task_name) in enumerate(items):
         p_ids = tokenizer.build_prompt_ids(raw_text, task_name=task_name, enable_think=False)
@@ -114,8 +124,9 @@ def infer_batch(
     indexed_prompts.sort(key=lambda pair: len(pair[1]))
     results: list[dict[str, Any]] = [{} for _ in items]
 
-    use_amp = use_bf16 and device.type in ("cuda", "npu")
-    amp_ctx = torch.autocast(device_type=device.type, dtype=torch.bfloat16) if use_amp else torch.no_grad()
+    param_dtype = next(model.parameters()).dtype
+    use_amp = use_bf16 and device.type in ("cuda", "npu") and param_dtype == torch.float32
+    amp_ctx = torch.autocast(device_type=device.type, dtype=torch.bfloat16) if use_amp else nullcontext()
 
     for start in range(0, len(indexed_prompts), batch_size):
         chunk = indexed_prompts[start : start + batch_size]
@@ -133,6 +144,7 @@ def infer_batch(
                 lengths_t,
                 min_prompt_len=min_len,
                 max_new_bytes=max_new_bytes,
+                sync_every=16,
             )
 
         full_cpu = full_ids.detach().cpu().tolist()

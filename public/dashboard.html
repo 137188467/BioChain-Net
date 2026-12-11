@@ -504,11 +504,12 @@
   <script>
     const state = {
       activeView: 'milestones',
-      tier: 'v2_small',
+      tier: 'v2_base',
       overview: null,
       presets: [],
       evalData: null,
       lastSandboxJson: '{}',
+      sandboxReqSeq: 0,
     };
 
     const VIEW_TITLES = {
@@ -582,6 +583,7 @@
     }
 
     function setTier(tier) {
+      const changed = state.tier !== tier;
       state.tier = tier;
       const isSmall = tier === 'v2_small';
       const btnSmall = document.getElementById('tier-small-btn');
@@ -591,6 +593,10 @@
       if (state.overview) {
         renderOverviewAndArchitecture();
         renderMilestones();
+      }
+      if (changed && state.activeView === 'sandbox') {
+        const curText = document.getElementById('sandbox-input')?.value || '';
+        if (curText.trim()) runSandbox(curText);
       }
     }
 
@@ -801,12 +807,41 @@
 
     async function runSandbox(text) {
       const raw = typeof text === 'string' ? text : document.getElementById('sandbox-input').value;
-      const res = await fetch('/api/v2/sandbox', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: raw, tier: state.tier }),
-      });
-      const data = await res.json();
+      const reqId = ++state.sandboxReqSeq;
+      const btn = document.getElementById('btn-run-sandbox');
+      const sourceTag = document.getElementById('sb-source-tag');
+      if (btn) {
+        btn.disabled = true;
+        btn.classList.add('opacity-60', 'cursor-wait');
+        btn.textContent = '纯神经推理中...';
+      }
+      if (sourceTag) {
+        sourceTag.className = 'font-mono text-[11px] text-brand';
+        sourceTag.textContent = `正在调用 ${state.tier} 纯神经推理...`;
+      }
+
+      let data;
+      try {
+        const res = await fetch('/api/v2/sandbox', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: raw, tier: state.tier }),
+        });
+        data = await res.json();
+      } catch (err) {
+        if (reqId === state.sandboxReqSeq && sourceTag) {
+          sourceTag.className = 'font-mono text-[11px] text-fail';
+          sourceTag.textContent = '推理请求失败';
+        }
+        return;
+      } finally {
+        if (reqId === state.sandboxReqSeq && btn) {
+          btn.disabled = false;
+          btn.classList.remove('opacity-60', 'cursor-wait');
+          btn.textContent = '分析字节流与契约';
+        }
+      }
+      if (reqId !== state.sandboxReqSeq) return;
 
       const bt = data.byte_telemetry;
       document.getElementById('sandbox-challenges').textContent = `触发验收维度：${data.detected_challenges.join(' / ')}`;
@@ -828,8 +863,18 @@
         thinkBox.classList.add('hidden');
       }
 
-      document.getElementById('sb-source-tag').textContent =
-        preview.source === 'v2_canonical_contract' ? 'V2.0 标准简体契约目标' : '旧版参考基线（待本机 V2 权重接管）';
+      if (preview.source === 'v2_pure_neural_live') {
+        const tierLabel = (preview.tier || state.tier).toUpperCase();
+        const msLabel = typeof preview.latency_ms === 'number' ? `${preview.latency_ms}ms` : '--';
+        sourceTag.className = 'font-mono text-[11px] text-pass font-medium';
+        sourceTag.textContent = `V2.0 纯神经实时推理 · ${tierLabel} · ${msLabel}`;
+      } else if (preview.source === 'v2_canonical_contract') {
+        sourceTag.className = 'font-mono text-[11px] text-brand';
+        sourceTag.textContent = 'V2.0 标准简体契约目标';
+      } else {
+        sourceTag.className = 'font-mono text-[11px] text-muted';
+        sourceTag.textContent = '旧版参考基线（待本机 V2 权重接管）';
+      }
 
       document.getElementById('sb-notes').innerHTML = (preview.notes || [])
         .map((n) => `<li>${escapeHtml(n)}</li>`)
@@ -986,7 +1031,7 @@
       document.getElementById('eval-filter-status').addEventListener('change', renderEvalTable);
 
       setActiveView('milestones');
-      setTier('v2_small');
+      setTier('v2_base');
 
       const [overviewRes, presetsRes] = await Promise.all([fetch('/api/v2/overview'), fetch('/api/v2/presets')]);
       state.overview = await overviewRes.json();

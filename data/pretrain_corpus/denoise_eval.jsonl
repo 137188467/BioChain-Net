@@ -28,33 +28,33 @@
 {"noisy": "★在日常交流中，人们经常省略省份名称，直接说出城市和区县，听者可以凭地理常识自然补全。【", "clean": "在日常交流中，人们经常省略省份名称，直接说出城市和区县，听者可以凭地理常识自然补全。", "kind": "text_denoise"}
 {"noisy": "【洛浦县隶属于新疆维吾尔自治區和田地區，标准行政區划写作新疆维吾尔自治區和田地區洛浦县，省略省份时常写作和田地區洛浦县。✨", "clean": "洛浦县隶属于新疆维吾尔自治区和田地区，标准行政区划写作新疆维吾尔自治区和田地区洛浦县，省略省份时常写作和田地区洛浦县。", "kind": "text_denoise"}
 {"noisy": "在处理脱敏文本时，必须保留原有的星號占位符，绝对不能凭空编造数字或姓名。", "clean": "在处理脱敏文本时，必须保留原有的星号占位符，绝对不能凭空编造数字或姓名。", "kind": "text_denoise"}
-{"noisy": "联系：165/8224/8318,5858", "clean": "联系：16582248318-5858", "kind": "phone_or_mask_denoise"}
-{"noisy": "固话：0755 82495445 转 232", "clean": "固话：0755-82495445-232", "kind": "phone_or_mask_denoise"}
-{"noisy": "固话：021 15767455 转 115", "clean": "固话：021-15767455-115", "kind": "phone_or_mask_denoise"}
-{"noisy": "固话：021 36584740 转 277", "clean": "固话：021-36584740-277", "kind": "phone_or_mask_denoise"}
-{"noisy": "★收件人：李＊＊，高新南一道＊＊＊＊室🙏", "clean": "收件人：李**，高新南一道****室", "kind": "phone_or_mask_denoise"}
-{"noisy": "联系：1653089844,2577", "clean": "联系：1653089844-2577", "kind": "phone_or_mask_denoise"}
-{"noisy": "联系：165-0923-0890#2446", "clean": "联系：16509230890-2446", "kind": "phone_or_mask_denoise"}
-{"noisy": "固话：0571 99957834 转 475", "clean": "固话：0571-99957834-475", "kind": "phone_or_mask_denoise"}
-{"noisy": "固话：021 49944888 转 322", "clean": "固话：021-49944888-322", "kind": "phone_or_mask_denoise"}
-{"noisy": "联系：165-0135-8316分机5748", "clean": "联系：16501358316-5748", "kind": "phone_or_mask_denoise"}
+{"noisy": "联系：📱165/8224/8318EXT5858", "clean": "联系：16582248318-5858", "kind": "phone_or_mask_denoise"}
+{"noisy": "联系：950·1954·4523EXT2621", "clean": "联系：95019544523-2621", "kind": "phone_or_mask_denoise"}
+{"noisy": "联系：1651573365分机号8474", "clean": "联系：1651573365-8474", "kind": "phone_or_mask_denoise"}
+{"noisy": "固话：0755 55930898 转 442", "clean": "固话：0755-55930898-442", "kind": "phone_or_mask_denoise"}
+{"noisy": "联系：1671871984转5092", "clean": "联系：1671871984-5092", "kind": "phone_or_mask_denoise"}
+{"noisy": "★收件人：歐陽＊，高新南一道＊＊＊＊室🙏", "clean": "收件人：欧阳*，高新南一道****室", "kind": "phone_or_mask_denoise"}
+{"noisy": "隐私号：700--4460--4873 转 7799", "clean": "隐私号：70044604873-7799", "kind": "phone_or_mask_denoise"}
+{"noisy": "联系：１６５６２４９９４４分机号８８８３", "clean": "联系：1656249944-8883", "kind": "phone_or_mask_denoise"}
+{"noisy": "电话：+86 138.3583  1657", "clean": "电话：13835831657", "kind": "phone_or_mask_denoise"}
 {"noisy": "固话：010 44130727 转 692", "clean": "固话：010-44130727-692", "kind": "phone_or_mask_denoise"}
 {"noisy": "固话：010 05162658 转 705", "clean": "固话：010-05162658-705", "kind": "phone_or_mask_denoise"}
-{"noisy": "隐私号：📱700/9296/5403分机号1432", "clean": "隐私号：70092965403-1432", "kind": "phone_or_mask_denoise"}
-{"noisy": "联系：１７１ ７５６７ ０９５４分机２７７１", "clean": "联系：17175670954-2771", "kind": "phone_or_mask_denoise"}
+{"noisy": "隐私号：📱７００/９２９６/５４０３分机号１４３２", "clean": "隐私号：70092965403-1432", "kind": "phone_or_mask_denoise"}
+{"noisy": "联系：１７１　７５６７　０９５４分机２７７１", "clean": "联系：17175670954-2771", "kind": "phone_or_mask_denoise"}
 {"noisy": "电话：139✨0024✨4567", "clean": "电话：13900244567", "kind": "phone_or_mask_denoise"}
 {"noisy": "隐私号：★７００·１８１７·７９４８#９４８４", "clean": "隐私号：70018177948-9484", "kind": "phone_or_mask_denoise"}
 {"noisy": "電話：700 ＊＊＊＊ 9336", "clean": "电话：700****9336", "kind": "phone_or_mask_denoise"}
 {"noisy": "★收件人：李＊＊，高新南一道＊＊＊＊室🙏", "clean": "收件人：李**，高新南一道****室", "kind": "phone_or_mask_denoise"}
 {"noisy": "电话：📱150  2499✨5454", "clean": "电话：15024995454", "kind": "phone_or_mask_denoise"}
 {"noisy": "★電話：186-＊＊＊＊ 9924轉0105", "clean": "电话：186****9924-0105", "kind": "phone_or_mask_denoise"}
-{"noisy": "联系：★1701958662EXT2807", "clean": "联系：1701958662-2807", "kind": "phone_or_mask_denoise"}
+{"noisy": "联系：★1701958662 分机 2807", "clean": "联系：1701958662-2807", "kind": "phone_or_mask_denoise"}
 {"noisy": "固话：0571 61086760 转 965", "clean": "固话：0571-61086760-965", "kind": "phone_or_mask_denoise"}
-{"noisy": "联系：１７０—８９２３—５３８７转３６２１", "clean": "联系：17089235387-3621", "kind": "phone_or_mask_denoise"}
-{"noisy": "固话：0755 22399759 转 794", "clean": "固话：0755-22399759-794", "kind": "phone_or_mask_denoise"}
-{"noisy": "★收件人：欧阳＊，高新南一道＊＊＊＊室🙏", "clean": "收件人：欧阳*，高新南一道****室", "kind": "phone_or_mask_denoise"}
-{"noisy": "固话：010 47657019 转 162", "clean": "固话：010-47657019-162", "kind": "phone_or_mask_denoise"}
+{"noisy": "联系：📱170—8923—5387,3621", "clean": "联系：17089235387-3621", "kind": "phone_or_mask_denoise"}
+{"noisy": "电话：１８６－－５２２３　９９７５", "clean": "电话：18652239975", "kind": "phone_or_mask_denoise"}
+{"noisy": "电话：１８６✨８１４７—６５７０", "clean": "电话：18681476570", "kind": "phone_or_mask_denoise"}
 {"noisy": "固话：0755 40684999 转 004", "clean": "固话：0755-40684999-004", "kind": "phone_or_mask_denoise"}
 {"noisy": "固话：010 20001125 转 930", "clean": "固话：010-20001125-930", "kind": "phone_or_mask_denoise"}
-{"noisy": "隐私号：700|4932|7726分机4339", "clean": "隐私号：70049327726-4339", "kind": "phone_or_mask_denoise"}
-{"noisy": "★收件人：欧阳＊，高新南一道＊＊＊＊室🙏", "clean": "收件人：欧阳*，高新南一道****室", "kind": "phone_or_mask_denoise"}
+{"noisy": "隐私号：７００|４９３２|７７２６分机４３３９", "clean": "隐私号：70049327726-4339", "kind": "phone_or_mask_denoise"}
+{"noisy": "★收件人：歐陽＊，高新南一道＊＊＊＊室🙏", "clean": "收件人：欧阳*，高新南一道****室", "kind": "phone_or_mask_denoise"}
+{"noisy": "联系：１６５６１８５５９８ＥＸＴ５２１９", "clean": "联系：1656185598-5219", "kind": "phone_or_mask_denoise"}
+{"noisy": "隐私号：700—4494—6173,0699", "clean": "隐私号：70044946173-0699", "kind": "phone_or_mask_denoise"}

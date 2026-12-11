@@ -14,12 +14,14 @@ from __future__ import annotations
 import random
 
 _SIMP_TO_TRAD = str.maketrans(
-    "广东省深圳市南山区海口龙华国贸大道电话号码收件人联系转分机地址街道张陈刘",
-    "廣東省深圳市南山區海口龍華國貿大道電話號碼收件人聯繫轉分機地址街道張陳劉",
+    "广东省深圳市南山区海口龙华国贸大道电话号码收件人联系转分机地址街道张陈刘"
+    "发发货欧阳明月黄志强香港特别行政区弥敦道号座楼单元室",
+    "廣東省深圳市南山區海口龍華國貿大道電話號碼收件人聯繫轉分機地址街道張陳劉"
+    "發發貨歐陽明月黃志強香港特別行政區彌敦道號座樓單元室",
 )
 _HALF_TO_FULL = str.maketrans(
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-",
-    "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ－",
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-+. ",
+    "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ－＋．　",
 )
 _TYPO_SWAPS: list[tuple[str, str]] = [
     ("海南省", "海楠省"),
@@ -30,7 +32,7 @@ _TYPO_SWAPS: list[tuple[str, str]] = [
     ("科技园", "科技圆"),
 ]
 _SEPARATORS = ["-", "—", "_", "/", ".", "·", "|", " ", "  ", "--", "✨", "★"]
-_EXT_CONNECTORS = ["转", "分机", "分机号", "-", "#", " 转 ", "EXT", ","]
+_EXT_CONNECTORS = ["转", "分机", "分机号", "-", "#", " 转 ", " 分机 ", "EXT", ","]
 _DECORATORS = ["★", "✨", "☎️", "📱", "🙏", "【", "】"]
 
 
@@ -40,9 +42,12 @@ def corrupt_phone_to_noisy(canonical_phone: str, rng: random.Random) -> str:
         parts = canonical_phone.split("-")
         main = parts[0]
         ext = parts[-1]
-        sep = rng.choice(_SEPARATORS[:8])
+        sep = rng.choice(_SEPARATORS[:10])
         conn = rng.choice(_EXT_CONNECTORS)
-        noisy_main = f"{main[:3]}{sep}{main[3:7]}{sep}{main[7:]}" if len(main) >= 11 else main
+        if len(main) >= 11:
+            noisy_main = f"{main[:3]}{sep}{main[3:7]}{sep}{main[7:]}"
+        else:
+            noisy_main = main
         noisy = f"{noisy_main}{conn}{ext}"
     else:
         sep1 = rng.choice(_SEPARATORS)
@@ -51,12 +56,13 @@ def corrupt_phone_to_noisy(canonical_phone: str, rng: random.Random) -> str:
             noisy = f"{canonical_phone[:3]}{sep1}{canonical_phone[3:7]}{sep2}{canonical_phone[7:]}"
         else:
             noisy = canonical_phone
-        if rng.random() < 0.25:
-            noisy = "+86 " + noisy
+        if rng.random() < 0.35:
+            prefix = rng.choice(["+86 ", "+86-", "+86", "86-"])
+            noisy = prefix + noisy
 
-    if rng.random() < 0.25:
+    if rng.random() < 0.32:
         noisy = noisy.translate(_HALF_TO_FULL)
-    if rng.random() < 0.2:
+    if rng.random() < 0.25:
         deco = rng.choice(["☎️", "📱", "★"])
         noisy = f"{deco}{noisy}"
     return noisy
