@@ -71,6 +71,14 @@
         <span id="nav-m-state" class="font-mono text-[11px] text-muted tabular">M1</span>
       </button>
 
+      <button data-view="training" class="nav-btn flex items-center justify-between gap-2 px-3 py-2 rounded text-left text-[13px] font-medium whitespace-nowrap transition-colors">
+        <span class="flex items-center gap-2.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
+          <span>M3 重训进度</span>
+        </span>
+        <span id="nav-t-state" class="font-mono text-[11px] text-muted tabular">--</span>
+      </button>
+
       <button data-view="compliance" class="nav-btn flex items-center justify-between gap-2 px-3 py-2 rounded text-left text-[13px] font-medium whitespace-nowrap transition-colors">
         <span class="flex items-center gap-2.5">
           <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
@@ -200,6 +208,66 @@
         </div>
       </section>
 
+      <!-- VIEW: Live M3 Retraining Progress -->
+      <section id="view-training" class="view-section hidden space-y-6">
+        <div class="bg-surface border border-line rounded p-5 space-y-4">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="train-dot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+                <h2 class="font-display font-semibold text-base text-ink">M3 SFT 重训实时进度</h2>
+              </div>
+              <p id="train-sub" class="text-xs text-muted mt-1">轮询 /api/training_progress · 完成后读 /api/last_training</p>
+            </div>
+            <div class="text-right shrink-0">
+              <div id="train-status" class="font-mono text-xs text-muted">空闲</div>
+              <div id="train-updated" class="font-mono text-[11px] text-muted tabular mt-1">--</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs text-muted mb-1">
+              <span id="train-epoch-label">轮次 --/--</span>
+              <span id="train-step-label" class="font-mono tabular">步 --/--</span>
+            </div>
+            <div class="h-2.5 w-full bg-canvas border border-line rounded overflow-hidden">
+              <div id="train-bar" class="h-full bg-brand transition-all duration-500" style="width:0%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-muted mt-1">
+              <span id="train-pct" class="font-mono tabular">0%</span>
+              <span id="train-eta" class="font-mono tabular">ETA --</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-line border border-line rounded">
+            <div class="p-3"><div class="text-xs text-muted">训练损失 loss</div><div id="train-loss" class="mt-1 font-mono font-semibold text-base text-ink tabular">--</div></div>
+            <div class="p-3"><div class="text-xs text-muted">学习率 lr</div><div id="train-lr" class="mt-1 font-mono font-semibold text-base text-ink tabular">--</div></div>
+            <div class="p-3"><div class="text-xs text-muted">峰值显存 MB</div><div id="train-vram" class="mt-1 font-mono font-semibold text-base text-ink tabular">--</div></div>
+            <div class="p-3"><div class="text-xs text-muted">吞吐 步/秒</div><div id="train-rate" class="mt-1 font-mono font-semibold text-base text-ink tabular">--</div></div>
+          </div>
+
+          <div class="border border-line rounded p-4 bg-canvas">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="text-xs font-semibold text-ink">实时 Loss 曲线 <span class="font-normal text-muted">（train 蓝线 · val 绿点）</span></div>
+              <div id="train-loss-chart-note" class="font-mono text-[11px] text-muted tabular">--</div>
+            </div>
+            <div id="train-loss-chart" class="w-full"></div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div class="border border-line rounded p-3 bg-canvas"><div class="text-muted">档位 / 样本</div><div id="train-tier-samples" class="mt-1 font-mono text-ink">--</div></div>
+            <div class="border border-line rounded p-3 bg-canvas"><div class="text-muted">验证损失 val_loss</div><div id="train-val" class="mt-1 font-mono text-ink tabular">--</div></div>
+            <div class="border border-line rounded p-3 bg-canvas"><div class="text-muted">设备</div><div id="train-device" class="mt-1 font-mono text-ink">--</div></div>
+            <div class="border border-line rounded p-3 bg-canvas"><div class="text-muted">耗时</div><div id="train-elapsed" class="mt-1 font-mono text-ink tabular">--</div></div>
+          </div>
+
+          <div id="train-final" class="hidden border border-line rounded p-4 bg-canvas text-xs space-y-2">
+            <div class="font-semibold text-ink text-sm">最后一次训练（持久化 data/last_training.json）</div>
+            <div id="train-final-body" class="font-mono text-slate-600 whitespace-pre-wrap">--</div>
+          </div>
+        </div>
+      </section>
+
       <!-- VIEW 2: Compliance Gate Inspector -->
       <section id="view-compliance" class="view-section hidden space-y-6">
         <div class="bg-surface border border-line rounded p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -267,6 +335,37 @@
             <div class="text-xs text-muted">BF16 训练预估峰值显存</div>
             <div id="arch-vram-peak" class="mt-1 font-mono font-semibold text-base text-ink tabular">--</div>
             <div id="arch-vram-headroom" class="mt-1 text-xs text-muted font-mono tabular">16GB 余量 -- GB</div>
+          </div>
+        </div>
+
+        <div class="bg-surface border border-line rounded overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-line flex items-center justify-between gap-3">
+            <div>
+              <h2 class="font-display font-semibold text-sm text-ink">当前神经网络与权重文件</h2>
+              <p class="text-xs text-muted mt-0.5">跟随顶部模型档位切换，文件信息直接读取本机 checkpoints 目录</p>
+            </div>
+            <span id="arch-checkpoint-status" class="font-mono text-[11px] text-muted">--</span>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-line">
+            <div class="p-4">
+              <div class="text-xs text-muted">神经网络结构</div>
+              <div id="arch-model-summary" class="mt-1.5 font-mono font-semibold text-sm text-ink">--</div>
+              <div id="arch-model-flow" class="mt-1 text-[11px] text-muted leading-relaxed">--</div>
+            </div>
+            <div class="p-4 lg:col-span-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs text-muted">权重输出路径</div>
+                <button id="btn-copy-checkpoint" type="button" class="text-[11px] font-medium text-brand hover:underline">复制路径</button>
+              </div>
+              <div id="arch-checkpoint-path" class="mt-1.5 font-mono font-semibold text-sm text-ink break-all">--</div>
+              <div id="arch-checkpoint-config" class="mt-1 font-mono text-[11px] text-muted break-all">--</div>
+            </div>
+            <div class="p-4">
+              <div class="text-xs text-muted">权重文件实际大小</div>
+              <div id="arch-checkpoint-size" class="mt-1.5 font-mono font-semibold text-sm text-ink tabular">--</div>
+              <div id="arch-checkpoint-bytes" class="mt-1 font-mono text-[11px] text-muted tabular">--</div>
+              <div id="arch-checkpoint-updated" class="mt-2 text-[11px] text-muted">--</div>
+            </div>
           </div>
         </div>
 
@@ -514,6 +613,7 @@
 
     const VIEW_TITLES = {
       milestones: 'M1–M5 研发路线与实机手册',
+      training: 'M3 重训实时进度与持久化总结',
       compliance: '自动化合规与防偏离门禁',
       architecture: 'V2.0 纯神经本体与显存预算',
       sandbox: '7 字段规范化与边界场景沙盒',
@@ -647,6 +747,24 @@
       document.getElementById('arch-vram-peak').textContent = `${arch.vram_budget.estimated_peak_gb} GB`;
       document.getElementById('arch-vram-headroom').textContent = `16.0 GB 余量 ${arch.vram_budget.headroom_gb} GB`;
       document.getElementById('arch-chunk-note').textContent = `Patch=${spec.patch_size} · DeltaChunk=${spec.delta_chunk_size} · MaxBytes=${spec.max_byte_len}`;
+
+      const ckpt = arch.checkpoint;
+      document.getElementById('arch-model-summary').textContent = `${spec.n_layers} 层 · D=${spec.d_model} · H=${spec.n_heads} · KV=${spec.n_kv_heads}`;
+      document.getElementById('arch-model-flow').textContent = `UTF-8 ${spec.vocab_size} → Patch/${spec.patch_size} → ${arch.slow_layers}×GQA + ${arch.delta_layers}×DeltaMem → 7 字段 JSON`;
+      document.getElementById('arch-checkpoint-path').textContent = ckpt.path;
+      document.getElementById('arch-checkpoint-config').textContent = `网络配置：${ckpt.config_path}`;
+      const ckptStatus = document.getElementById('arch-checkpoint-status');
+      ckptStatus.textContent = ckpt.exists ? '权重文件已就绪' : '权重文件不存在';
+      ckptStatus.className = `font-mono text-[11px] ${ckpt.exists ? 'text-pass' : 'text-fail'}`;
+      document.getElementById('arch-checkpoint-size').textContent = ckpt.exists
+        ? `${ckpt.size_mb.toFixed(2)} MB · ${ckpt.size_mib.toFixed(2)} MiB`
+        : '--';
+      document.getElementById('arch-checkpoint-bytes').textContent = ckpt.exists
+        ? `${ckpt.size_bytes.toLocaleString()} 字节 · PyTorch .pt`
+        : '请先完成对应档位训练';
+      document.getElementById('arch-checkpoint-updated').textContent = ckpt.exists
+        ? `更新：${new Date(ckpt.modified_at).toLocaleString('zh-CN', { hour12: false })}`
+        : '';
 
       // Layer strip
       const strip = document.getElementById('arch-layer-strip');
@@ -1015,6 +1133,115 @@
       showToast(`合规扫描完成：${report.passed_count}/${report.gates.length} 项通过`);
     }
 
+    function fmtDur(sec) {
+      if (sec == null || isNaN(sec)) return '--';
+      sec = Math.max(0, Math.round(sec));
+      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      return (h ? h + 'h ' : '') + (m ? m + 'm ' : '') + s + 's';
+    }
+
+    function renderLossChart(p) {
+      const host = document.getElementById('train-loss-chart');
+      const note = document.getElementById('train-loss-chart-note');
+      const hist = Array.isArray(p.loss_history) ? p.loss_history : [];
+      const valHist = Array.isArray(p.val_history) ? p.val_history : [];
+      const W = 640, H = 220, PADL = 46, PADR = 12, PADT = 12, PADB = 26;
+      const iw = W - PADL - PADR, ih = H - PADT - PADB;
+      const total = p.total_steps || (hist.length ? hist[hist.length - 1].step : 1) || 1;
+      const losses = hist.map((h) => h.loss).filter((v) => typeof v === 'number');
+      const yMaxRaw = losses.length ? Math.max(...losses) : 1;
+      const yMax = yMaxRaw > 0 ? yMaxRaw * 1.08 : 1;
+      const x = (s) => PADL + (Math.min(s, total) / total) * iw;
+      const y = (v) => PADT + ih - (Math.max(0, Math.min(v, yMax)) / yMax) * ih;
+      let grid = '';
+      for (let i = 0; i <= 4; i++) {
+        const v = (yMax / 4) * i;
+        const yy = y(v);
+        grid += `<line x1="${PADL}" y1="${yy.toFixed(1)}" x2="${W - PADR}" y2="${yy.toFixed(1)}" stroke="#94a3b8" stroke-opacity="0.18"/>`;
+        grid += `<text x="${PADL - 6}" y="${(yy + 3).toFixed(1)}" text-anchor="end" font-size="9" fill="#64748b">${v.toFixed(v < 0.1 ? 3 : 2)}</text>`;
+      }
+      for (let i = 0; i <= 4; i++) {
+        const s = Math.round((total / 4) * i);
+        const xx = x(s);
+        grid += `<line x1="${xx.toFixed(1)}" y1="${PADT}" x2="${xx.toFixed(1)}" y2="${PADT + ih}" stroke="#94a3b8" stroke-opacity="0.10"/>`;
+        grid += `<text x="${xx.toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="9" fill="#64748b">${s}</text>`;
+      }
+      const pts = hist.map((h) => `${x(h.step).toFixed(1)},${y(h.loss).toFixed(1)}`).join(' ');
+      const valDots = valHist.map((v) => `<circle cx="${x(v.step || 0).toFixed(1)}" cy="${y(v.val_loss).toFixed(1)}" r="3" fill="#16a34a"/>`).join('');
+      const lastH = hist[hist.length - 1];
+      const lastDot = lastH ? `<circle cx="${x(lastH.step).toFixed(1)}" cy="${y(lastH.loss).toFixed(1)}" r="3.5" fill="#2563eb"/>` : '';
+      host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="real-time loss curve">${grid}${hist.length > 1 ? `<polyline points="${pts}" fill="none" stroke="#2563eb" stroke-width="2"/>` : ''}${valDots}${lastDot}</svg>`;
+      note.textContent = lastH
+        ? `loss ${lastH.loss} @ step ${lastH.step}${valHist.length ? ` · val ${valHist[valHist.length - 1].val_loss}` : ''} · ${hist.length} 点`
+        : '等待首个 loss 采样…';
+    }
+
+    function renderTraining(p) {
+      const running = !!p.running;
+      const phase = p.phase || 'idle';
+      state.trainingRunning = running;
+      const pct = Math.round((p.pct || 0) * 100);
+      const dot = document.getElementById('train-dot');
+      const status = document.getElementById('train-status');
+      const navT = document.getElementById('nav-t-state');
+      if (running) {
+        dot.className = 'w-2 h-2 rounded-full bg-brand animate-pulse';
+        status.textContent = '训练中'; status.className = 'font-mono text-xs text-brand';
+        navT.textContent = 'M3 ' + pct + '%'; navT.className = 'font-mono text-[11px] text-brand tabular';
+        state.lastTrainingLoaded = false;
+      } else if (phase === 'done') {
+        dot.className = 'w-2 h-2 rounded-full bg-pass';
+        status.textContent = '已完成'; status.className = 'font-mono text-xs text-pass';
+        navT.textContent = '完成'; navT.className = 'font-mono text-[11px] text-pass tabular';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-300';
+        status.textContent = '空闲'; status.className = 'font-mono text-xs text-muted';
+        navT.textContent = '--'; navT.className = 'font-mono text-[11px] text-muted tabular';
+      }
+      document.getElementById('train-bar').style.width = pct + '%';
+      document.getElementById('train-pct').textContent = pct + '%';
+      document.getElementById('train-epoch-label').textContent = `轮次 ${p.epoch ?? '--'}/${p.epochs ?? '--'}`;
+      document.getElementById('train-step-label').textContent = `步 ${p.step ?? '--'}/${p.total_steps ?? '--'}`;
+      document.getElementById('train-loss').textContent = p.loss != null ? p.loss : '--';
+      document.getElementById('train-lr').textContent = p.lr != null ? p.lr : '--';
+      document.getElementById('train-vram').textContent = p.vram_mb != null ? p.vram_mb : '--';
+      document.getElementById('train-rate').textContent = p.steps_per_sec != null ? p.steps_per_sec : '--';
+      document.getElementById('train-eta').textContent = 'ETA ' + (running ? fmtDur(p.eta_sec) : (phase === 'done' ? '已完成' : '--'));
+      document.getElementById('train-tier-samples').textContent = `${p.tier || 'v2_base'} · ${p.samples ?? '--'} 条`;
+      document.getElementById('train-val').textContent = p.val_loss != null ? p.val_loss : '--';
+      document.getElementById('train-device').textContent = (p.vram_mb != null && p.vram_mb > 0) ? 'ROCm GPU · bf16' : 'CPU';
+      const elapsedSec = (!running && phase === 'done')
+        ? (p.elapsed_ms || 0) / 1000
+        : (p.steps_per_sec > 0 ? (p.step || 0) / p.steps_per_sec : (p.elapsed_ms || 0) / 1000);
+      document.getElementById('train-elapsed').textContent = fmtDur(elapsedSec);
+      document.getElementById('train-updated').textContent = p.updated_at ? new Date(p.updated_at * 1000).toLocaleTimeString() : '--';
+      document.getElementById('train-sub').textContent = running
+        ? `实时轮询中 · 每 2s 刷新${p.arch_hash ? ' · arch ' + String(p.arch_hash).slice(0, 12) : ''}`
+        : (phase === 'done' ? '训练完成，下方为持久化 last_training.json' : '当前无训练任务（启动 train_sft 后自动显示）');
+      renderLossChart(p);
+      if (!running && phase === 'done') loadLastTraining();
+    }
+
+    async function loadLastTraining() {
+      if (state.lastTrainingLoaded) return;
+      try {
+        const res = await fetch('/api/last_training', { cache: 'no-store' });
+        if (!res.ok) return;
+        const t = await res.json();
+        state.lastTrainingLoaded = true;
+        document.getElementById('train-final').classList.remove('hidden');
+        document.getElementById('train-final-body').textContent = JSON.stringify(t, null, 2);
+      } catch { /* ignore */ }
+    }
+
+    async function pollTraining() {
+      try {
+        const res = await fetch('/api/training_progress', { cache: 'no-store' });
+        const p = await res.json();
+        renderTraining(p);
+      } catch { /* keep last render */ }
+    }
+
     async function bootstrap() {
       document.querySelectorAll('.nav-btn').forEach((btn) => {
         btn.addEventListener('click', () => setActiveView(btn.dataset.view));
@@ -1027,6 +1254,10 @@
       });
       document.getElementById('btn-run-sandbox').addEventListener('click', () => runSandbox());
       document.getElementById('btn-copy-json').addEventListener('click', () => copyText(state.lastSandboxJson));
+      document.getElementById('btn-copy-checkpoint').addEventListener('click', () => {
+        const checkpointPath = state.overview?.architectures[state.tier]?.checkpoint?.path;
+        if (checkpointPath) copyText(checkpointPath);
+      });
       document.getElementById('eval-search').addEventListener('input', renderEvalTable);
       document.getElementById('eval-filter-status').addEventListener('change', renderEvalTable);
 
@@ -1048,6 +1279,10 @@
         document.getElementById('sandbox-input').value = state.presets[1].raw_text;
         runSandbox(state.presets[1].raw_text);
       }
+
+      await pollTraining();
+      if (state.trainingRunning) setActiveView('training');
+      setInterval(pollTraining, 2000);
     }
 
     bootstrap();

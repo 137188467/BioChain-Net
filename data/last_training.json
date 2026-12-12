@@ -1,10 +1,1 @@
-{
- "samples_processed": 995,
- "epochs": 6,
- "head_train_steps": 5970,
- "head_loss_final": 22.6983,
- "active_synapses": 49056,
- "elapsed_ms": 988960.0,
- "ms_per_step": 165.655,
- "updated_at": 1796902639.2934666
-}
+{"tier":"v2_base","samples_processed":6000,"epochs":1,"train_steps":375,"loss_final":0.001,"val_loss_final":0.0009,"vram_mb_peak":3273,"elapsed_ms":327900,"ms_per_step":874.4,"checkpoint":"checkpoints\\sft_v2_base_namefix_replay.pt","arch_hash":"49fa6ac5116c","updated_at":1797055405.098}

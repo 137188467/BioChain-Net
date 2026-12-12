@@ -1,0 +1,427 @@
+[
+  {
+    "category": "traditional",
+    "raw_text": "收件人：公冶长，電話：19969879730，地址：廣西壮族自治區崇左市江州區解放南路1811號中金國际廣場6幢2單元2010室",
+    "target": {
+      "recipient_name": "公冶长",
+      "phone": "19969879730",
+      "province": "广西壮族自治区",
+      "city": "崇左市",
+      "district": "江州区",
+      "street": "",
+      "detail_address": "解放南路1811号中金国际广场6幢2单元2010室"
+    },
+    "pred": {
+      "recipient_name": "公冶长",
+      "phone": "19969879730",
+      "province": "广西壮族自治区",
+      "city": "崇左市",
+      "district": "江州区",
+      "street": "",
+      "detail_address": "解放南路1811号中金国际广场6幢2单元2010室"
+    },
+    "json_valid": true,
+    "confidence": 0.9997,
+    "exact_match": true
+  },
+  {
+    "category": "sender_interference",
+    "raw_text": "收件人信息：高圆圆，13964556815，辽宁省沈阳市大东区建设大道24号幸福小区5栋2单元2206室。备注：发件人写我本人曾国藩，电话19944729405，地址内蒙古自治区赤峰市元宝山区金光道945号旺角中心大厦3座307室。",
+    "target": {
+      "recipient_name": "高圆圆",
+      "phone": "13964556815",
+      "province": "辽宁省",
+      "city": "沈阳市",
+      "district": "大东区",
+      "street": "",
+      "detail_address": "建设大道24号幸福小区5栋2单元2206室"
+    },
+    "pred": {
+      "recipient_name": "高圆圆",
+      "phone": "13964556815",
+      "province": "辽宁省",
+      "city": "沈阳市",
+      "district": "大东区",
+      "street": "",
+      "detail_address": "建设大道24号幸福小区5栋2单元2206室"
+    },
+    "json_valid": true,
+    "confidence": 0.9995,
+    "exact_match": true
+  },
+  {
+    "category": "masked_privacy",
+    "raw_text": "★收件人：公*，電話：700-****6727，地址：湖南省邵阳市洞口县天府大道****1609室🙏",
+    "target": {
+      "recipient_name": "公*",
+      "phone": "700****6727",
+      "province": "湖南省",
+      "city": "邵阳市",
+      "district": "洞口县",
+      "street": "",
+      "detail_address": "天府大道****1609室"
+    },
+    "pred": {
+      "recipient_name": "公*",
+      "phone": "700****6727",
+      "province": "湖南省",
+      "city": "邵阳市",
+      "district": "洞口县",
+      "street": "",
+      "detail_address": "天府大道****1609室"
+    },
+    "json_valid": true,
+    "confidence": 0.9999,
+    "exact_match": true
+  },
+  {
+    "category": "incomplete_province",
+    "raw_text": "寄给万俟卨，18834400297，宜宾市南溪区滨海大道1431号幸福小区5栋2单元2607室",
+    "target": {
+      "recipient_name": "万俟卨",
+      "phone": "18834400297",
+      "province": "四川省",
+      "city": "宜宾市",
+      "district": "南溪区",
+      "street": "",
+      "detail_address": "滨海大道1431号幸福小区5栋2单元2607室"
+    },
+    "pred": {
+      "recipient_name": "万俟卨",
+      "phone": "18834400297",
+      "province": "安徽省",
+      "city": "宜宾市",
+      "district": "南溪区",
+      "street": "",
+      "detail_address": "滨海大道1431号幸福小区5栋2单元2607室"
+    },
+    "json_valid": true,
+    "confidence": 0.9953,
+    "exact_match": false
+  },
+  {
+    "category": "municipality",
+    "raw_text": "收件人：林清玄，电话：19904571784，地址：天津市北辰区建设大道1048号幸福小区5栋2单元2607室",
+    "target": {
+      "recipient_name": "林清玄",
+      "phone": "19904571784",
+      "province": "天津市",
+      "city": "天津市",
+      "district": "北辰区",
+      "street": "",
+      "detail_address": "建设大道1048号幸福小区5栋2单元2607室"
+    },
+    "pred": {
+      "recipient_name": "林清玄",
+      "phone": "19904571784",
+      "province": "天津市",
+      "city": "天津市",
+      "district": "北辰区",
+      "street": "",
+      "detail_address": "建设大道1048号幸福小区5栋2单元2607室"
+    },
+    "json_valid": true,
+    "confidence": 0.9995,
+    "exact_match": true
+  },
+  {
+    "category": "incomplete_district",
+    "raw_text": "帮我发上海市科技中二路132号日月光中心1栋1606室，收件人缑玉，电话13636270107",
+    "target": {
+      "recipient_name": "缑玉",
+      "phone": "13636270107",
+      "province": "上海市",
+      "city": "上海市",
+      "district": "",
+      "street": "",
+      "detail_address": "科技中二路132号日月光中心1栋1606室"
+    },
+    "pred": {
+      "recipient_name": "缑玉",
+      "phone": "13636270107",
+      "province": "上海市",
+      "city": "上海市",
+      "district": "",
+      "street": "",
+      "detail_address": "科技中二路132号日月光中心1栋1606室"
+    },
+    "json_valid": true,
+    "confidence": 0.9998,
+    "exact_match": true
+  },
+  {
+    "category": "glued_colloquial",
+    "raw_text": "你好请寄个快递去山西省吕梁市交口县五四路248号软件园二期3栋2509室联系人太史慈手机号15152059972谢谢老板",
+    "target": {
+      "recipient_name": "太史慈",
+      "phone": "15152059972",
+      "province": "山西省",
+      "city": "吕梁市",
+      "district": "交口县",
+      "street": "",
+      "detail_address": "五四路248号软件园二期3栋2509室"
+    },
+    "pred": {
+      "recipient_name": "太史慈",
+      "phone": "15152059972",
+      "province": "山西省",
+      "city": "吕梁市",
+      "district": "交口县",
+      "street": "",
+      "detail_address": "五四路248号软件园二期3栋2509室"
+    },
+    "json_valid": true,
+    "confidence": 0.9996,
+    "exact_match": true
+  },
+  {
+    "category": "complex_phone",
+    "raw_text": "收件人：张伟，电话：167|7992--2983，地址：河南省南阳市唐河县庆阳路1819号创业园A座206室，邮编186032",
+    "target": {
+      "recipient_name": "张伟",
+      "phone": "16779922983",
+      "province": "河南省",
+      "city": "南阳市",
+      "district": "唐河县",
+      "street": "",
+      "detail_address": "庆阳路1819号创业园A座206室"
+    },
+    "pred": {
+      "recipient_name": "张伟",
+      "phone": "16779922983",
+      "province": "河南省",
+      "city": "南阳市",
+      "district": "唐河县",
+      "street": "",
+      "detail_address": "庆阳路1819号创业园A座206室"
+    },
+    "json_valid": true,
+    "confidence": 0.997,
+    "exact_match": true
+  },
+  {
+    "category": "english_mix",
+    "raw_text": "Name: 淳于髡 | Tel: 13994948214 | Address: 青海省海东市化隆回族自治县清华东路225号日月光中心1栋1810室 (Express)",
+    "target": {
+      "recipient_name": "淳于髡",
+      "phone": "13994948214",
+      "province": "青海省",
+      "city": "海东市",
+      "district": "化隆回族自治县",
+      "street": "",
+      "detail_address": "清华东路225号日月光中心1栋1810室"
+    },
+    "pred": {
+      "recipient_name": "淳于髡",
+      "phone": "13994948214",
+      "province": "青海省",
+      "city": "海东市",
+      "district": "化隆回族自治县",
+      "street": "",
+      "detail_address": "清华东路225号日月光中心1栋1810室"
+    },
+    "json_valid": true,
+    "confidence": 0.9996,
+    "exact_match": true
+  },
+  {
+    "category": "emoji",
+    "raw_text": "📦收件人：张伟 ☎️13630411895 🏠山西省长治市长子县团结镇延安西路527号旺角中心大厦3座101室 🙏麻烦放前台✨",
+    "target": {
+      "recipient_name": "张伟",
+      "phone": "13630411895",
+      "province": "山西省",
+      "city": "长治市",
+      "district": "长子县",
+      "street": "团结镇",
+      "detail_address": "延安西路527号旺角中心大厦3座101室"
+    },
+    "pred": {
+      "recipient_name": "张伟",
+      "phone": "13630411895",
+      "province": "山西省",
+      "city": "长治市",
+      "district": "长子县",
+      "street": "团结镇",
+      "detail_address": "延安西路527号旺角中心大厦3座101室"
+    },
+    "json_valid": true,
+    "confidence": 0.9998,
+    "exact_match": true
+  },
+  {
+    "category": "special_symbols",
+    "raw_text": "★收件人★【仲长统】✨电话：150.5060|4541 ◆地址：广东省汕头市潮南区天府大道1260号软件园二期3栋1306室★",
+    "target": {
+      "recipient_name": "仲长统",
+      "phone": "15050604541",
+      "province": "广东省",
+      "city": "汕头市",
+      "district": "潮南区",
+      "street": "",
+      "detail_address": "天府大道1260号软件园二期3栋1306室"
+    },
+    "pred": {
+      "recipient_name": "仲长统",
+      "phone": "15050604541",
+      "province": "广东省",
+      "city": "汕头市",
+      "district": "潮南区",
+      "street": "",
+      "detail_address": "天府大道1260号软件园二期3栋1306室"
+    },
+    "json_valid": true,
+    "confidence": 0.9997,
+    "exact_match": true
+  },
+  {
+    "category": "standard",
+    "raw_text": "收件人：公冶长，电话：13554382993，地址：辽宁省鞍山市千山区天府大道1318号科技园B座2706室",
+    "target": {
+      "recipient_name": "公冶长",
+      "phone": "13554382993",
+      "province": "辽宁省",
+      "city": "鞍山市",
+      "district": "千山区",
+      "street": "",
+      "detail_address": "天府大道1318号科技园B座2706室"
+    },
+    "pred": {
+      "recipient_name": "公冶长",
+      "phone": "13554382993",
+      "province": "辽宁省",
+      "city": "鞍山市",
+      "district": "千山区",
+      "street": "",
+      "detail_address": "天府大道1318号科技园B座2706室"
+    },
+    "json_valid": true,
+    "confidence": 0.9996,
+    "exact_match": true
+  },
+  {
+    "category": "trad_simp_mix",
+    "raw_text": "收件人：宰父明，電話15947428435，地址：贵州省贵阳市息烽縣中山北路549號御東学府4號樓2702室，麻烦尽快发货谢谢。",
+    "target": {
+      "recipient_name": "宰父明",
+      "phone": "15947428435",
+      "province": "贵州省",
+      "city": "贵阳市",
+      "district": "息烽县",
+      "street": "",
+      "detail_address": "中山北路549号御东学府4号楼2702室"
+    },
+    "pred": {
+      "recipient_name": "宰父明",
+      "phone": "15947428435",
+      "province": "贵州省",
+      "city": "贵阳市",
+      "district": "息烽县",
+      "street": "",
+      "detail_address": "中山北路549号御东学府4号楼2702室"
+    },
+    "json_valid": true,
+    "confidence": 0.9983,
+    "exact_match": true
+  },
+  {
+    "category": "hk_macau_tw",
+    "raw_text": "收件人：黄磊，电话：19956517883，地址：台湾省高雄市苓雅区新街口街道建设大道1297号恒力城4号楼1301室",
+    "target": {
+      "recipient_name": "黄磊",
+      "phone": "19956517883",
+      "province": "台湾省",
+      "city": "高雄市",
+      "district": "苓雅区",
+      "street": "新街口街道",
+      "detail_address": "建设大道1297号恒力城4号楼1301室"
+    },
+    "pred": {
+      "recipient_name": "黄磊",
+      "phone": "19956517883",
+      "province": "台湾省",
+      "city": "高雄市",
+      "district": "苓雅区",
+      "street": "新街口街道",
+      "detail_address": "建设大道1297号恒力城4号楼1301室"
+    },
+    "json_valid": true,
+    "confidence": 0.9997,
+    "exact_match": true
+  },
+  {
+    "category": "negation_override",
+    "raw_text": "之前发给余华的取消，不要寄给她了，改成朱婷，手机19924456078，送到广西壮族自治区百色市田阳区蛇口街道中山北路1477号旺角中心大厦3座1506室",
+    "target": {
+      "recipient_name": "朱婷",
+      "phone": "19924456078",
+      "province": "广西壮族自治区",
+      "city": "百色市",
+      "district": "田阳区",
+      "street": "蛇口街道",
+      "detail_address": "中山北路1477号旺角中心大厦3座1506室"
+    },
+    "pred": {
+      "recipient_name": "朱婷",
+      "phone": "19924456078",
+      "province": "广西壮族自治区",
+      "city": "百色市",
+      "district": "田阳区",
+      "street": "蛇口街道",
+      "detail_address": "中山北路1477号旺角中心大厦3座1506室"
+    },
+    "json_valid": true,
+    "confidence": 0.9996,
+    "exact_match": true
+  },
+  {
+    "category": "typo",
+    "raw_text": "寄到山栋省青岛市平度市广武门街道弥敦道378号银河时尚汇2座702室，收件人郜林，电话19196780736",
+    "target": {
+      "recipient_name": "郜林",
+      "phone": "19196780736",
+      "province": "山东省",
+      "city": "青岛市",
+      "district": "平度市",
+      "street": "广武门街道",
+      "detail_address": "弥敦道378号银河时尚汇2座702室"
+    },
+    "pred": {
+      "recipient_name": "郜林",
+      "phone": "19196780736",
+      "province": "山东省",
+      "city": "青岛市",
+      "district": "平度市",
+      "street": "广武门街道",
+      "detail_address": "弥敦道378号银河时尚汇2座702室"
+    },
+    "json_valid": true,
+    "confidence": 0.9998,
+    "exact_match": true
+  },
+  {
+    "category": "fullwidth",
+    "raw_text": "收货人：林清玄，电话：１５８２０１４６１３３，收货地址：辽宁省锦州市北镇市中山北路１４８号幸福小区５栋２单元１１０５室",
+    "target": {
+      "recipient_name": "林清玄",
+      "phone": "15820146133",
+      "province": "辽宁省",
+      "city": "锦州市",
+      "district": "北镇市",
+      "street": "",
+      "detail_address": "中山北路148号幸福小区5栋2单元1105室"
+    },
+    "pred": {
+      "recipient_name": "林清玄",
+      "phone": "15820146133",
+      "province": "辽宁省",
+      "city": "锦州市",
+      "district": "北镇市",
+      "street": "",
+      "detail_address": "中山北路148号幸福小区5栋2单元1105室"
+    },
+    "json_valid": true,
+    "confidence": 0.9991,
+    "exact_match": true
+  }
+]

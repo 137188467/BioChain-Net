@@ -375,6 +375,7 @@ def generate_sft_example(
     # Default phone
     raw_phone, canon_phone = _make_phone(rng, "standard")
     think_trace: str | None = None
+    trad_all = category == "traditional"
 
     # Build address display string (avoid duplicating province==city for municipalities in raw text most of the time)
     addr_prefix = f"{prov}{dist}" if prov == city else f"{prov}{city}{dist}"
@@ -472,7 +473,8 @@ def generate_sft_example(
             f"发货给{name}，{raw_phone}，{raw_addr}",
             f"{name} {raw_phone} {raw_addr}",
         ])
-        if rng.random() < 0.3:
+        trad_all = rng.random() < 0.3
+        if trad_all:
             raw_text = raw_text.translate(_SIMP_TO_TRAD_EXT)
     elif category == "glued_colloquial":
         raw_text = f"你好请寄个快递去{full_addr_clean}联系人{name}手机号{raw_phone}谢谢老板"
@@ -559,7 +561,7 @@ def generate_sft_example(
     else:
         raw_text = f"收件人：{name}，电话：{raw_phone}，地址：{full_addr_clean}"
 
-    target = canonicalize_target_dict({
+    target_src = {
         "recipient_name": name,
         "phone": canon_phone,
         "province": prov,
@@ -567,7 +569,17 @@ def generate_sft_example(
         "district": dist,
         "street": street,
         "detail_address": detail,
-    })
+    }
+    # Preserve original traditional orthography in supervision (only typos are corrected).
+    if trad_all:
+        trad_fields = CANONICAL_FIELDS[0:1] + CANONICAL_FIELDS[2:]
+    elif category == "trad_simp_mix":
+        trad_fields = ("recipient_name", "district", "detail_address")
+    else:
+        trad_fields = ()
+    for field in trad_fields:
+        target_src[field] = target_src[field].translate(_SIMP_TO_TRAD_EXT)
+    target = canonicalize_target_dict(target_src)
     row: dict[str, Any] = {
         "raw_text": raw_text,
         "target_json": target,
@@ -696,7 +708,7 @@ def build_recipient_v2_splits(
     manifest = {
         "policy": {
             "missing_province": "infer_from_geo_knowledge",
-            "canonical_output": "simplified_chinese_7_field_json",
+            "canonical_output": "preserve_original_orthography_correct_typos_7_field_json",
             "phone_extension_format": "<main>-<ext>",
             "mask_fidelity_target": 0.995,
             "disjoint_blind_rare_names": len(_BLIND_RARE_NAMES),

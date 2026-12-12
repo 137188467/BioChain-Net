@@ -1,0 +1,1 @@
+{"tier":"v2_base","samples_processed":2000,"epochs":1,"train_steps":125,"loss_final":0.0032,"val_loss_final":0.0025,"vram_mb_peak":3268.9,"elapsed_ms":110700,"ms_per_step":885.6,"checkpoint":"checkpoints\\sft_v2_base_commercial_detail_probe.pt","arch_hash":"49fa6ac5116c","updated_at":1797042980.529}

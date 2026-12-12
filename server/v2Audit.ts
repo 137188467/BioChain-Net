@@ -39,6 +39,15 @@ export interface V2ArchitectureReport {
     plastic_ratio_pct: number;
     breakdown: Array<{ module: string; params: number; share_pct: number }>;
   };
+  checkpoint: {
+    exists: boolean;
+    path: string;
+    config_path: string;
+    size_bytes: number | null;
+    size_mb: number | null;
+    size_mib: number | null;
+    modified_at: string | null;
+  };
   vram_budget: {
     vram_total_gb: number;
     vram_soft_limit_gb: number;
@@ -205,12 +214,31 @@ export function buildArchitectureReport(rootDir: string, tier: "v2_small" | "v2_
   const peakGb = Number((bf16WeightsGb + gradsAndOptGb + actCkptGb + 0.45).toFixed(2));
   const softLimitGb = 12.0;
 
+  const tierSuffix = tier === "v2_base" ? "v2_base" : "v2_small";
+  const checkpointCandidates = ["sft", "multitask", "consolidated"].map(
+    (stage) => `checkpoints/${stage}_${tierSuffix}.pt`
+  );
+  const checkpointPath =
+    checkpointCandidates.find((candidate) => fs.existsSync(path.join(rootDir, candidate))) || checkpointCandidates[0];
+  const checkpointFullPath = path.join(rootDir, checkpointPath);
+  const checkpointExists = fs.existsSync(checkpointFullPath);
+  const checkpointStat = checkpointExists ? fs.statSync(checkpointFullPath) : null;
+
   return {
     spec,
     arch_hash: computeArchHash(spec, layerTypes),
     layer_types: layerTypes,
     slow_layers: slowLayers,
     delta_layers: deltaLayers,
+    checkpoint: {
+      exists: checkpointExists,
+      path: checkpointPath,
+      config_path: `configs/${filename}`,
+      size_bytes: checkpointStat?.size ?? null,
+      size_mb: checkpointStat ? Number((checkpointStat.size / 1e6).toFixed(2)) : null,
+      size_mib: checkpointStat ? Number((checkpointStat.size / 1024 / 1024).toFixed(2)) : null,
+      modified_at: checkpointStat?.mtime.toISOString() ?? null,
+    },
     params: {
       total,
       total_millions: Number((total / 1e6).toFixed(2)),

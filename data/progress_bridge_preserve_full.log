@@ -1,0 +1,2 @@
+[bridge] tailing data/retrain_preserve_full.log -> data/training_progress.json (epochs=4, samples=31462, tier=v2_base)
+[bridge] done -> checkpoints\sft_v2_base.pt arch=49fa6ac5116c elapsed=7652.2s

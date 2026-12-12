@@ -1,0 +1,1 @@
+[bridge] tailing data/retrain_commercial_namefull.log -> data/training_progress.json (epochs=4, samples=40462, tier=v2_base)

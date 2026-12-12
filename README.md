@@ -47,7 +47,7 @@
 - **领域无关内核 + 插件化任务**：`src/tasks/` 继承 `BaseTaskAdapter` 挂载新领域，共享词表与门控记忆。
 - **统一硬件抽象**：`DeviceManager` 自动探测 NPU → ROCm → CUDA → DirectML → CPU；训练/评测默认 CPU（GPU 同步开销主导，并不更快）。
 - **全国行政区划覆盖**：34 省级（含港澳台）/ 350 市 / 3027 区县。
-- **本地可视化仪表盘**：标准库 `http.server`，固定端口 8766；指标卡、字段/噪声分桶、样本探查、实时识别。
+- **本地可视化仪表盘**：Node.js / Express（`server.ts`），固定端口 3000；V2.0 研发验证工作台（M1–M5 里程碑、合规门禁、架构显存预算、7 字段契约沙盒）、指标卡、字段/噪声分桶、样本探查、纯神经实时识别。
 
 ---
 
@@ -127,13 +127,14 @@ python -m venv .venv
   --text "收件人：钱学森，电话13910002000，北京市海淀区中关村南大街5号1号楼805室"
 ```
 
-### 5. 本地可视化仪表盘（固定端口 8766）
+### 5. 本地可视化仪表盘（固定端口 3000）
 
 ```bash
-.venv\Scripts\python -m src.ui.server --port 8766      # 打开 http://127.0.0.1:8766
+npm install                                            # 首次安装依赖（express / tsx）
+npm run dev                                            # tsx server.ts，打开 http://127.0.0.1:3000
 ```
 
-> 端口固定 **8766**；被占用时停占用进程而非换端口。加载 `data/eval_10k/results.json` 与最新检查点，提供 `POST /api/infer` 实时识别。
+> 端口固定 **3000**（V2.0 Node/Express `server.ts`，AI Studio 预览兼容）；被占用时停占用进程而非换端口。旧 Python `src/ui/server.py`（8766）已在 V2.0 升级中移除。服务加载评测结果与最新检查点，提供 `POST /api/infer`（旧版参考）与 `POST /api/v2/infer`、`POST /api/v2/sandbox`（V2.0 端到端纯神经实时推理），以及 `/api/v2/overview`、`/api/training_progress`、`/api/last_training` 等端点。
 
 ### 6. 验收测试与其他入口
 
@@ -202,7 +203,10 @@ BioChain-Net/
 │   ├── consolidation/             # shortcut_finder.py / safe_pruner.py
 │   ├── pipeline/                  # runtime / train_neural / eval_messy / extract_recipient / train_online / sleep_cycle
 │   ├── data_gen/                  # messy_generator.py / llm_data_generator.py（含街道字段）
-│   └── ui/                        # server.py（8766）/ dashboard.html
+│   └── ui/                        # （V2.0 已移除 Python server.py，仅遗留 __pycache__）
+├── server.ts                      # V2.0 Node/Express 仪表盘与推理服务（固定端口 3000）
+├── server/                        # runtime.ts / v2Audit.ts（运行时快照、里程碑/合规/架构审计）
+├── public/dashboard.html          # V2.0 研发验证工作台前端
 ├── data/                          # 语料与行政区划（见下）
 ├── tests/test_hardware_and_net.py
 ├── wheels_gpu/                    # ROCm 离线轮子下载脚本（轮子本体 gitignore）

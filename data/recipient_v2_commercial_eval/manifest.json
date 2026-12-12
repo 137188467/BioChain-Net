@@ -1,0 +1,18 @@
+{
+  "seed": 43,
+  "counts": {
+    "hk_macau_tw_local_aug": 600,
+    "masked_room_suffix_aug": 300
+  },
+  "policies": {
+    "hk_macau_phone": "local_number_without_international_prefix",
+    "city_alias": "explicit_sar_keeps_sar; geographic_alias_keeps_alias",
+    "masked_room_suffix": "preserve_stars_room_suffix_and_input_orthography"
+  },
+  "sha256": {
+    "train_hk_local_aug.jsonl": "ef20e5126ff445650545ad1c7ef3bd47239e631ded0e1ff1cbcde1bdcf801b03",
+    "train_masked_room_aug.jsonl": "aba068d91f74eb8bb203fbe5454455447ffdf96c862edc1adbdfef97e1fa06c6"
+  },
+  "blind_test_leaks": 0,
+  "hard_case_leaks": 0
+}

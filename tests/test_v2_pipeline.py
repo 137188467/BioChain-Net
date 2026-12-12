@@ -2,15 +2,58 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import torch
 
+from data._migrate_preserve_trad import is_trad, migrate_row
 from src.continual.replay_buffer import EpisodicReplayBuffer, ReplayRecord
 from src.continual.sleep_consolidator import RegressionMetrics, SleepConsolidator
 from src.hardware.device_manager import DeviceManager
 from src.model.biochain_v2 import BioChainV2Config, BioChainV2Model
 from src.model.delta_memory import ChunkwiseDeltaMemory
 from src.pipeline.evaluate import check_mask_fidelity
+
+
+def test_traditional_detection_ignores_unchanged_mapped_characters() -> None:
+    assert not is_trad("☎️收件人：陈思远，深圳市南山区粤海街道高新南一道")
+    assert is_trad("收件人：陳思遠，深圳市南山區粤海街道高新南一道")
+
+    row = {
+        "category": "missing_prov_aug",
+        "raw_text": "收件人：陈思远，深圳市南山区粤海街道高新南一道",
+        "target_json": {
+            "recipient_name": "陈思远",
+            "province": "广东省",
+            "city": "深圳市",
+            "district": "南山区",
+            "street": "粤海街道",
+            "detail_address": "高新南一道",
+        },
+    }
+    migrated = migrate_row(row)
+    assert migrated["target_json"]["recipient_name"] == "陈思远"
+    assert migrated["target_json"]["province"] == "广东省"
+    assert migrated["target_json"]["district"] == "南山区"
+
+    traditional_row = {
+        **row,
+        "raw_text": "收件人：陳思遠，深圳市南山區粤海街道高新南一道",
+        "target_json": dict(row["target_json"]),
+    }
+    traditional = migrate_row(traditional_row)
+    assert traditional["target_json"]["recipient_name"] == "陳思远"
+    assert traditional["target_json"]["province"] == "廣東省"
+    assert traditional["target_json"]["district"] == "南山區"
+
+
+def test_masked_room_suffix_regression_case_registered() -> None:
+    with Path("data/eval_edge_cases/user_hard_cases.jsonl").open(encoding="utf-8") as fh:
+        cases = [json.loads(line) for line in fh if line.strip()]
+    case = next(item for item in cases if item["id"] == "user_hard_009")
+    assert case["text"] == "★收件人：張＊，電話：１３８－＊＊＊＊　８０００轉１２３４，地址：廣東省深圳市南山區高新南一道****室🙏"
+    assert case["phone"] == "138****8000-1234"
+    assert case["detail_address"] == "高新南一道****室"
 
 
 def _reference_step_delta_rule(layer: ChunkwiseDeltaMemory, x: torch.Tensor) -> torch.Tensor:

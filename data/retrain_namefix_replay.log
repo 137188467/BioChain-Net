@@ -1,0 +1,11 @@
+D:\SourceCode\BioChain-Net\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at B:/src/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+{"stage": "M3_sft", "epoch": 1, "step": 50, "total_steps": 375, "lr": 0.000158, "loss": 0.0022, "vram_mb": 3264.7}
+{"stage": "M3_sft", "epoch": 1, "step": 100, "total_steps": 375, "lr": 0.000143, "loss": 0.0042, "vram_mb": 3264.7}
+{"stage": "M3_sft", "epoch": 1, "step": 150, "total_steps": 375, "lr": 0.000117, "loss": 0.0037, "vram_mb": 3264.7}
+{"stage": "M3_sft", "epoch": 1, "step": 200, "total_steps": 375, "lr": 8.4e-05, "loss": 0.0034, "vram_mb": 3264.7}
+{"stage": "M3_sft", "epoch": 1, "step": 250, "total_steps": 375, "lr": 5.1e-05, "loss": 0.0022, "vram_mb": 3264.7}
+{"stage": "M3_sft", "epoch": 1, "step": 300, "total_steps": 375, "lr": 2.5e-05, "loss": 0.0016, "vram_mb": 3264.7}
+{"stage": "M3_sft", "epoch": 1, "step": 350, "total_steps": 375, "lr": 1e-05, "loss": 0.001, "vram_mb": 3273.0}
+{"stage": "M3_sft_val", "epoch": 1, "val_loss": 0.0009}
+Saved verified M3 SFT checkpoint to checkpoints\sft_v2_base_namefix_replay.pt (arch_hash=49fa6ac5116c, elapsed=327.9s)

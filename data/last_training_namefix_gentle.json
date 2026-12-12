@@ -1,0 +1,1 @@
+{"tier":"v2_base","samples_processed":6000,"epochs":1,"train_steps":375,"loss_final":0.0004,"val_loss_final":0.0006,"vram_mb_peak":3306.9,"elapsed_ms":343400,"ms_per_step":915.733,"checkpoint":"checkpoints\\sft_v2_base_namefix_gentle.pt","arch_hash":"49fa6ac5116c","updated_at":1797054475.937}

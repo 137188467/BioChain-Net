@@ -1,0 +1,9 @@
+{
+  "seed": 42,
+  "rows": 2000,
+  "train_side_characters": 88,
+  "blind_names_and_characters_excluded": true,
+  "blind_test_leaks": 0,
+  "hard_case_leaks": 0,
+  "sha256": "c350113c76bd93a5dba435edfa42ce9d7e10063c1b3b8e8548e7be7ee57a9446"
+}

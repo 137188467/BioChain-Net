@@ -112,10 +112,15 @@ class V2NeuralBridge {
       const child = spawn(
         target.python,
         ["-u", "-m", "src.pipeline.infer_worker", "--config", target.config, "--checkpoint", target.ckpt],
-        { cwd: ROOT, stdio: ["pipe", "pipe", "pipe"] }
+        {
+          cwd: ROOT,
+          stdio: ["pipe", "pipe", "pipe"],
+          env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" },
+        }
       );
       slot.proc = child;
       const rl = readline.createInterface({ input: child.stdout });
+      child.stderr.on("data", (d) => console.error(`[v2 worker ${tier}]`, d.toString().trim()));
       let initialized = false;
 
       rl.on("line", (line) => {

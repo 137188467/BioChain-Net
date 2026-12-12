@@ -1,0 +1,18 @@
+{
+  "policy": {
+    "missing_province": "infer_from_geo_knowledge",
+    "canonical_output": "preserve_original_orthography_correct_typos_7_field_json",
+    "phone_extension_format": "<main>-<ext>"
+  },
+  "counts": {
+    "train": 24462,
+    "val": 600,
+    "blind_test": 1200
+  },
+  "sha256": {
+    "train.jsonl": "b9f899d687af8a63e7ce6c8635e141f3c7c7fa5667c4922f4850263edc0f5598",
+    "val.jsonl": "b9797d1006c64067595e57cbf9c2f2d7916c6cc07a18eeceba32210c3d104fd2",
+    "blind_test.jsonl": "42f57471f910c501afef599267658f1bdd7159024aa23073e039f72300cacc58"
+  },
+  "raw_unchanged_from": "data/recipient_v2"
+}

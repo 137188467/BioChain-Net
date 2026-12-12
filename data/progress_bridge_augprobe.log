@@ -1,0 +1,2 @@
+[bridge] tailing data/retrain_augprobe.log -> data/training_progress.json (epochs=1, samples=8000, tier=v2_base)
+[bridge] done -> checkpoints\sft_v2_base_augprobe.pt arch=49fa6ac5116c elapsed=433.7s

@@ -1,0 +1,77 @@
+{
+  "git_commit": "7c7e0eb",
+  "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e",
+  "ckpt_sha256": "d5bc14ebb969a61d081e5c4062742111a5db03321311d5807c81f302a974596a",
+  "samples": 10,
+  "json_parse_rate": 0.9,
+  "field_accuracy": 0.9143,
+  "exact_match": 0.8,
+  "per_field_accuracy": {
+    "recipient_name": 1.0,
+    "phone": 1.0,
+    "province": 0.9,
+    "city": 0.8,
+    "district": 0.9,
+    "street": 1.0,
+    "detail_address": 0.8
+  },
+  "mask_fidelity": 1.0,
+  "masked_field_accuracy": 1.0,
+  "masked_samples": 1,
+  "complex_phone_accuracy": 1.0,
+  "complex_phone_samples": 1,
+  "mean_latency_ms": 648.68,
+  "buckets": {
+    "bracket_labels": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_8digit": {
+      "samples": 1,
+      "field_accuracy": 0.4286,
+      "exact_match": 0.0
+    },
+    "hk_plus852": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "macau_8digit": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "macau_plus853": {
+      "samples": 1,
+      "field_accuracy": 0.7143,
+      "exact_match": 0.0
+    },
+    "masked_room_suffix_emoji": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "municipality_dash_phone": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "postal_code": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "tw_10digit": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "tw_lane": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    }
+  },
+  "blind_test_sha256": "8d937cb9cc3ef06258863e2708748a5d4df7aa67b1fc120d53ebcbbf3484553a"
+}

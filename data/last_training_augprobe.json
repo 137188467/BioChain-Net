@@ -1,0 +1,1 @@
+{"tier":"v2_base","samples_processed":8000,"epochs":1,"train_steps":500,"loss_final":0.0021,"val_loss_final":0.0015,"vram_mb_peak":3308.2,"elapsed_ms":433700,"ms_per_step":867.4,"checkpoint":"checkpoints\\sft_v2_base_augprobe.pt","arch_hash":"49fa6ac5116c","updated_at":1796961358.856}
