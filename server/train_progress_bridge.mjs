@@ -117,6 +117,13 @@ function parseLine(raw) {
     finish(m[1], m[2], Number(m[3]));
     return;
   }
+  const m2 = line.match(/Saved verified M2 pretrain checkpoint to (\S+) \(arch_hash=([0-9a-f]+), val_bpb=[\d.]+ -> ([\d.]+)\)/);
+  if (m2) {
+    valLoss = Number(m2[3]);
+    const elapsedSec = firstWall ? (Date.now() - firstWall) / 1000 : 0;
+    finish(m2[1], m2[2], elapsedSec);
+    return;
+  }
   if (!line.startsWith("{")) return;
   let obj;
   try {
@@ -124,7 +131,7 @@ function parseLine(raw) {
   } catch {
     return;
   }
-  if (obj.stage === "M3_sft") {
+  if (obj.stage === "M3_sft" || obj.stage === "M2_pretrain") {
     const now = Date.now();
     if (firstWall == null) {
       firstWall = now;
@@ -167,7 +174,7 @@ function tick() {
     fs.readSync(fd, chunk, 0, len, offset);
     fs.closeSync(fd);
     offset = st.size;
-    buf += chunk.toString("utf8");
+    buf += chunk.toString("utf8").replace(/\0/g, "").replace(/\uFEFF/g, "");
     let idx;
     while ((idx = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, idx);

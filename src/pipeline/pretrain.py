@@ -179,8 +179,10 @@ def main() -> None:
         return base_lr * (0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, progress))))
 
     initial_val_bpb = evaluate_val_bpb(model, val_ds, dm, batch_size=batch_size) if val_ds else float("nan")
-    print(json.dumps({"stage": "M2_pretrain_init", "initial_val_bpb": initial_val_bpb, "chunks": len(dataset), "backend": dm.info.backend}))
+    print(json.dumps({"stage": "M2_pretrain_init", "initial_val_bpb": initial_val_bpb, "chunks": len(dataset), "backend": dm.info.backend}), flush=True)
 
+    out_path = Path(args.out_ckpt)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     dm.reset_peak_memory()
     t0 = time.perf_counter()
     model.train()
@@ -218,22 +220,29 @@ def main() -> None:
             running_loss.zero_()
             rec = {
                 "stage": "M2_pretrain",
+                "epoch": 1,
                 "step": step,
+                "total_steps": args.steps,
                 "lr": round(lr_now, 6),
                 "loss": round(avg_loss, 4),
                 "bpb": round(bpb, 4),
                 "vram_mb": round(dm.peak_memory_mb(), 1),
             }
             bpb_history.append(rec)
-            print(json.dumps(rec))
+            print(json.dumps(rec), flush=True)
+
+        if step % 1500 == 0 and step < args.steps:
+            snap_path = out_path.with_name(f"{out_path.stem}_step{step}{out_path.suffix}")
+            torch.save(
+                model.checkpoint_payload({"stage": "M2_pretrain_snap", "steps": step}),
+                snap_path,
+            )
 
     elapsed_sec = round(time.perf_counter() - t0, 1)
     final_val_bpb = evaluate_val_bpb(model, val_ds, dm, batch_size=batch_size) if val_ds else float("nan")
-    denoise_report = evaluate_zero_shot_denoise(model, Path(args.denoise_eval), dm, limit=24)
+    denoise_report = evaluate_zero_shot_denoise(model, Path(args.denoise_eval), dm, limit=36)
     continuation_samples = evaluate_chinese_continuation(model, dm)
 
-    out_path = Path(args.out_ckpt)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         model.checkpoint_payload({
             "stage": "M2_pretrain",

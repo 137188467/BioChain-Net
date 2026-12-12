@@ -1,0 +1,30 @@
+{
+  "streets": {
+    "path": "data\\admin\\streets.json",
+    "source": "https://unpkg.com/china-division@2.7.0/dist/streets.json",
+    "count": 41352,
+    "huangpu_440112_count": 17,
+    "huangpu_has_lianhe": true
+  },
+  "villages_sample": {
+    "path": "data\\admin\\villages_sample.json",
+    "source": "https://unpkg.com/china-division@2.7.0/dist/villages.json",
+    "raw_total": 620573,
+    "count": 62000,
+    "provinces_covered": 31
+  },
+  "open_wiki_zh": {
+    "path": "data\\pretrain_corpus_v2\\open_wiki_zh.txt",
+    "source": "https://hf-mirror.com/datasets/pleisto/wikipedia-cn-20230720-filtered/resolve/main/wikipedia-cn-20230720-filtered.json",
+    "articles_parsed": 48291,
+    "lines": 264662,
+    "bytes": 75606153
+  },
+  "open_dialogue_zh": {
+    "path": "data\\pretrain_corpus_v2\\open_dialogue_zh.txt",
+    "source": "https://hf-mirror.com/datasets/BelleGroup/train_0.5M_CN/resolve/main/Belle_open_source_0.5M.json",
+    "records_parsed": 75986,
+    "lines": 170720,
+    "bytes": 31412876
+  }
+}

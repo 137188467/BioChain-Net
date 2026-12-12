@@ -1,0 +1,22 @@
+{
+  "train_path": "data\\pretrain_corpus_v2\\pretrain_zh.txt",
+  "val_path": "data\\pretrain_corpus_v2\\val_zh.txt",
+  "denoise_eval_path": "data\\pretrain_corpus_v2\\denoise_eval.jsonl",
+  "counts": {
+    "open_wiki_lines": 264662,
+    "open_dialogue_lines": 170720,
+    "five_level_geo_lines": 44372,
+    "cjk_and_poi_lines": 31267,
+    "total_train_lines": 509521,
+    "val_lines": 1500,
+    "denoise_eval_pairs": 46
+  },
+  "bytes": {
+    "train_utf8_bytes": 121107960,
+    "val_utf8_bytes": 351389
+  },
+  "sha256": {
+    "pretrain_zh": "74ef291d614f4bd1a53c2b29010d6609efec10295389a70e0dccf47beee32ff2",
+    "val_zh": "28008fc884a62bac1b770ce64d0d0e877062fd3a0c074da36ccd9657f9a452d8"
+  }
+}

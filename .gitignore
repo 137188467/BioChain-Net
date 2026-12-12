@@ -18,3 +18,9 @@ backups/
 # 可重跑的评估输出（保留输入语料 messy_recipient_10k.jsonl）
 data/eval_10k/results*.json
 data/eval_10k/*.png
+
+# 大体量离线预训练语料与全量合成大文件（保留脚本与 manifest/benchmark）
+data/pretrain_corpus_v2/*.txt
+data/pretrain_corpus_v2/*.jsonl
+data/recipient_v2_omniformat/train.jsonl
+

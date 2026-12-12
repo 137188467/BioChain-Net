@@ -30,6 +30,12 @@ _TYPO_SWAPS: list[tuple[str, str]] = [
     ("广东省", "广栋省"),
     ("街道", "街到"),
     ("科技园", "科技圆"),
+    ("福建省", "付建省"),
+    ("浙江省", "折江省"),
+    ("江苏省", "江酥省"),
+    ("大厦", "大夏"),
+    ("广场", "广厂"),
+    ("有限公司", "有限公思"),
 ]
 _SEPARATORS = ["-", "—", "_", "/", ".", "·", "|", " ", "  ", "--", "✨", "★"]
 _EXT_CONNECTORS = ["转", "分机", "分机号", "-", "#", " 转 ", " 分机 ", "EXT", ","]
@@ -69,12 +75,22 @@ def corrupt_phone_to_noisy(canonical_phone: str, rng: random.Random) -> str:
 
 
 def generate_synthetic_phone_and_mask_pairs(rng: random.Random, count: int = 100) -> list[tuple[str, str]]:
-    """Generate Stage-1 contrastive pairs for corrupted phones, 700/extensions, and mask fidelity."""
+    """Generate Stage-1 contrastive pairs for corrupted phones, 700/extensions, mask fidelity, and open-vocab span copy."""
     pairs: list[tuple[str, str]] = []
+    modes = [
+        "mobile_noisy",
+        "v700_ext",
+        "virtual_ext",
+        "landline_ext",
+        "masked_phone",
+        "masked_name_addr",
+        "open_span_copy",
+        "split_form_copy",
+    ]
     for _ in range(count):
-        mode = rng.choice(["mobile_noisy", "v700_ext", "virtual_ext", "landline_ext", "masked_phone", "masked_name_addr"])
+        mode = rng.choice(modes)
         if mode == "mobile_noisy":
-            canonical = "1" + rng.choice(["38", "39", "50", "86", "99"]) + "".join(str(rng.randint(0, 9)) for _ in range(8))
+            canonical = "1" + rng.choice(["35", "38", "39", "50", "86", "99"]) + "".join(str(rng.randint(0, 9)) for _ in range(8))
             noisy = corrupt_phone_to_noisy(canonical, rng)
             pairs.append((f"电话：{noisy}", f"电话：{canonical}"))
         elif mode == "v700_ext":
@@ -90,7 +106,7 @@ def generate_synthetic_phone_and_mask_pairs(rng: random.Random, count: int = 100
             noisy = corrupt_phone_to_noisy(canonical, rng)
             pairs.append((f"联系：{noisy}", f"联系：{canonical}"))
         elif mode == "landline_ext":
-            area = rng.choice(["010", "021", "0755", "0571"])
+            area = rng.choice(["010", "021", "020", "0755", "0571"])
             host = "".join(str(rng.randint(0, 9)) for _ in range(8))
             ext = "".join(str(rng.randint(0, 9)) for _ in range(3))
             canonical = f"{area}-{host}-{ext}"
@@ -107,12 +123,30 @@ def generate_synthetic_phone_and_mask_pairs(rng: random.Random, count: int = 100
                 canonical = f"{head}****{tail}"
                 noisy = f"電話：{head} ＊＊＊＊ {tail}"
             pairs.append((noisy, f"电话：{canonical}"))
-        else:
+        elif mode == "masked_name_addr":
             surname = rng.choice(["张", "李", "陈", "刘", "欧阳"])
             stars = rng.choice(["*", "**"])
             canonical = f"收件人：{surname}{stars}，高新南一道****室"
             noisy = f"★收件人：{surname.translate(_SIMP_TO_TRAD)}{'＊' * len(stars)}，高新南一道＊＊＊＊室🙏"
             pairs.append((noisy, canonical))
+        elif mode == "open_span_copy":
+            # Train DeltaMem fast weights to faithfully reproduce arbitrary open-vocab entity spans
+            r_road = "".join(chr(rng.randint(0x4E00, 0x9FA5)) for _ in range(rng.randint(2, 4)))
+            r_bldg = "".join(chr(rng.randint(0x4E00, 0x9FA5)) for _ in range(rng.randint(2, 4)))
+            r_org = "".join(chr(rng.randint(0x4E00, 0x9FA5)) for _ in range(rng.randint(2, 4)))
+            org_tail = rng.choice(["科技有限公司", "商贸有限公司", "实业发展有限公司", "药房连锁店", "菜鸟驿站", "物业服务中心"])
+            b_tag = rng.choice(["A栋", "B座", "3号楼", "C区", ""])
+            room = f"{rng.randint(1, 29)}{rng.randint(1, 18):02d}" + rng.choice(["", "室", ""])
+            clean_span = f"{r_road}大道{rng.randint(1, 699)}号{r_bldg}国际中心{b_tag}{room}{r_org}{org_tail}"
+            noisy_span = f"★详细地址: {clean_span.translate(_HALF_TO_FULL if rng.random() < 0.35 else str.maketrans('', ''))}🙏"
+            pairs.append((noisy_span, f"详细地址：{clean_span}"))
+        else:
+            r_name = "".join(chr(rng.randint(0x4E00, 0x9FA5)) for _ in range(3))
+            r_comp = "".join(chr(rng.randint(0x4E00, 0x9FA5)) for _ in range(3)) + "科技有限公司"
+            phone = "1" + rng.choice(["36", "38", "58", "89"]) + "".join(str(rng.randint(0, 9)) for _ in range(8))
+            noisy = f"收件人: {r_name}\n手机号码: {corrupt_phone_to_noisy(phone, rng)}\n详细地址: {r_comp}"
+            clean = f"收件人：{r_name}，手机号码：{phone}，详细地址：{r_comp}"
+            pairs.append((noisy, clean))
     return pairs
 
 

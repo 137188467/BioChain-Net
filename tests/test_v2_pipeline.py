@@ -55,6 +55,12 @@ def test_masked_room_suffix_regression_case_registered() -> None:
     assert case["phone"] == "138****8000-1234"
     assert case["detail_address"] == "高新南一道****室"
 
+    split_case = next(item for item in cases if item["id"] == "user_hard_010")
+    assert "所在地区: 广东省广州市黄埔区联和街道" in split_case["text"]
+    assert split_case["province"] == "广东省"
+    assert split_case["street"] == "联和街道"
+    assert split_case["detail_address"] == "开泰大道18号鼎峰国际中心A栋603恒康科技有限公司"
+
 
 def _reference_step_delta_rule(layer: ChunkwiseDeltaMemory, x: torch.Tensor) -> torch.Tensor:
     """Exact sequential reference implementation of M_t = lam_t M_{t-1} + beta_t (v_t - M_{t-1} k_t) k_t^T."""

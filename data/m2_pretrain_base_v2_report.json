@@ -1,0 +1,1346 @@
+{
+  "milestone": "M2",
+  "tier": "v2_base",
+  "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e",
+  "backend": "rocm",
+  "steps": 3200,
+  "elapsed_sec": 5264.6,
+  "peak_vram_mb": 9503.5,
+  "initial_val_bpb": 8.1873,
+  "final_val_bpb": 1.552,
+  "bpb_converged": true,
+  "zero_shot_denoise": {
+    "evaluated": 36,
+    "exact_match_rate": 0.0556,
+    "char_accuracy": 0.449,
+    "samples": [
+      {
+        "noisy": "🙏４．练习编程，例如通过写小程序、练习算法题、参加编程挑战等方式。☎️",
+        "clean": "4.练习编程，例如通过写小程序、练习算法题、参加编程挑战等方式。",
+        "pred": "3. 练习编程，例如通过写小程序、练习算法题、参加编程挑战等方式。"
+      },
+      {
+        "noisy": "但神力女超人被聯合國任命为荣誉大使只做到2016年12月16日，结束这位漫画人物为期不到两个月的短命任期。",
+        "clean": "但神力女超人被联合国任命为荣誉大使只做到2016年12月16日，结束这位漫画人物为期不到两个月的短命任期。",
+        "pred": "但神力女超人袁联合国任命为荣誉大使只做到2016年1月14日，结束这位漫画人物为期为期为两个月为两个月的短命任期。"
+      },
+      {
+        "noisy": "🙏地点：上海　\"上海今天晴朗，气温２５摄氏度。\"📱",
+        "clean": "地点：上海 \"上海今天晴朗，气温25摄氏度。\"",
+        "pred": "地点：上海 上海 上海今天晴朗，气温25摄氏度。"
+      },
+      {
+        "noisy": "☎️2009年7月1日，2016次列车不再经过三棵树铁路及停靠哈尔滨東站，改为全程行走于拉滨铁路和吉舒铁路。🙏",
+        "clean": "2009年7月1日，2016次列车不再经过三棵树铁路及停靠哈尔滨东站，改为全程行走于拉滨铁路和吉舒铁路。",
+        "pred": "2009年7月日，2006次列车不再经过三棵树铁路及火起汝滨東站，改为全程行走于拉滨铁路和吉舒铁路。"
+      },
+      {
+        "noisy": "📱紫喉领蜂鸟（学名：Ｈeliangelus　viola），是雨燕目蜂鸟科的一种鸟类。★",
+        "clean": "紫喉领蜂鸟（学名：Heliangelus viola），是雨燕目蜂鸟科的一种鸟类。",
+        "pred": "紫喉领蜂鸟（学名：Paranderandersing of theria），是雨畇目蜂鸟科的一种鸟类。"
+      },
+      {
+        "noisy": "《皇极历》，是中国古代历法，隋朝刘焯撰写，成书于隋文帝仁寿四年（６０４年），没有颁布施行。",
+        "clean": "《皇极历》，是中国古代历法，隋朝刘焯撰写，成书于隋文帝仁寿四年（604年），没有颁布施行。",
+        "pred": "《皇极历》，是中国古代历法，隋朝刘焯撰写，成书于隋文帝仁寿四年（1706年），没有颁布施行。"
+      }
+    ]
+  },
+  "continuation_probes": [
+    {
+      "prompt": "中国地大物博，共有三十四个省级行政区",
+      "continuation": "划，其中包括地区和地区、地区、地区、地区、地区、"
+    },
+    {
+      "prompt": "不要把这份重要文件寄给原来的联系人了，她",
+      "continuation": "在公元前100年前往公元前100年，并在公元前100年后发现"
+    },
+    {
+      "prompt": "广东省深圳市南山区",
+      "continuation": "：其中广东省（简称广东）下辖深圳市（常简写为深圳"
+    }
+  ],
+  "checkpoint": "checkpoints\\pretrain_v2_base_v2.pt",
+  "history": [
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 25,
+      "total_steps": 3200,
+      "lr": 2.3e-05,
+      "loss": 4.8531,
+      "bpb": 7.0016,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 50,
+      "total_steps": 3200,
+      "lr": 4.7e-05,
+      "loss": 3.3956,
+      "bpb": 4.8988,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 75,
+      "total_steps": 3200,
+      "lr": 7e-05,
+      "loss": 2.6545,
+      "bpb": 3.8297,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 100,
+      "total_steps": 3200,
+      "lr": 9.4e-05,
+      "loss": 2.1939,
+      "bpb": 3.1651,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 125,
+      "total_steps": 3200,
+      "lr": 0.000117,
+      "loss": 1.9997,
+      "bpb": 2.8849,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 150,
+      "total_steps": 3200,
+      "lr": 0.000141,
+      "loss": 1.8874,
+      "bpb": 2.723,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 175,
+      "total_steps": 3200,
+      "lr": 0.000164,
+      "loss": 1.8152,
+      "bpb": 2.6188,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 200,
+      "total_steps": 3200,
+      "lr": 0.000187,
+      "loss": 1.7419,
+      "bpb": 2.513,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 225,
+      "total_steps": 3200,
+      "lr": 0.000211,
+      "loss": 1.6974,
+      "bpb": 2.4489,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 250,
+      "total_steps": 3200,
+      "lr": 0.000234,
+      "loss": 1.6917,
+      "bpb": 2.4406,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 275,
+      "total_steps": 3200,
+      "lr": 0.000258,
+      "loss": 1.6538,
+      "bpb": 2.3859,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 300,
+      "total_steps": 3200,
+      "lr": 0.000281,
+      "loss": 1.6308,
+      "bpb": 2.3527,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 325,
+      "total_steps": 3200,
+      "lr": 0.0003,
+      "loss": 1.641,
+      "bpb": 2.3675,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 350,
+      "total_steps": 3200,
+      "lr": 0.0003,
+      "loss": 1.6129,
+      "bpb": 2.327,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 375,
+      "total_steps": 3200,
+      "lr": 0.0003,
+      "loss": 1.5962,
+      "bpb": 2.3029,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 400,
+      "total_steps": 3200,
+      "lr": 0.000299,
+      "loss": 1.5559,
+      "bpb": 2.2447,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 425,
+      "total_steps": 3200,
+      "lr": 0.000299,
+      "loss": 1.5479,
+      "bpb": 2.2332,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 450,
+      "total_steps": 3200,
+      "lr": 0.000299,
+      "loss": 1.5289,
+      "bpb": 2.2058,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 475,
+      "total_steps": 3200,
+      "lr": 0.000298,
+      "loss": 1.5142,
+      "bpb": 2.1845,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 500,
+      "total_steps": 3200,
+      "lr": 0.000297,
+      "loss": 1.5145,
+      "bpb": 2.1849,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 525,
+      "total_steps": 3200,
+      "lr": 0.000297,
+      "loss": 1.4755,
+      "bpb": 2.1287,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 550,
+      "total_steps": 3200,
+      "lr": 0.000296,
+      "loss": 1.4925,
+      "bpb": 2.1533,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 575,
+      "total_steps": 3200,
+      "lr": 0.000295,
+      "loss": 1.4856,
+      "bpb": 2.1432,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 600,
+      "total_steps": 3200,
+      "lr": 0.000294,
+      "loss": 1.4732,
+      "bpb": 2.1254,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 625,
+      "total_steps": 3200,
+      "lr": 0.000293,
+      "loss": 1.4569,
+      "bpb": 2.1019,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 650,
+      "total_steps": 3200,
+      "lr": 0.000291,
+      "loss": 1.4634,
+      "bpb": 2.1112,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 675,
+      "total_steps": 3200,
+      "lr": 0.00029,
+      "loss": 1.4363,
+      "bpb": 2.0721,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 700,
+      "total_steps": 3200,
+      "lr": 0.000289,
+      "loss": 1.4264,
+      "bpb": 2.0579,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 725,
+      "total_steps": 3200,
+      "lr": 0.000287,
+      "loss": 1.3899,
+      "bpb": 2.0052,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 750,
+      "total_steps": 3200,
+      "lr": 0.000285,
+      "loss": 1.3905,
+      "bpb": 2.0061,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 775,
+      "total_steps": 3200,
+      "lr": 0.000284,
+      "loss": 1.4001,
+      "bpb": 2.0199,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 800,
+      "total_steps": 3200,
+      "lr": 0.000282,
+      "loss": 1.397,
+      "bpb": 2.0155,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 825,
+      "total_steps": 3200,
+      "lr": 0.00028,
+      "loss": 1.3878,
+      "bpb": 2.0021,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 850,
+      "total_steps": 3200,
+      "lr": 0.000278,
+      "loss": 1.3842,
+      "bpb": 1.997,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 875,
+      "total_steps": 3200,
+      "lr": 0.000276,
+      "loss": 1.3678,
+      "bpb": 1.9734,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 900,
+      "total_steps": 3200,
+      "lr": 0.000274,
+      "loss": 1.3879,
+      "bpb": 2.0023,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 925,
+      "total_steps": 3200,
+      "lr": 0.000272,
+      "loss": 1.3444,
+      "bpb": 1.9395,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 950,
+      "total_steps": 3200,
+      "lr": 0.000269,
+      "loss": 1.3519,
+      "bpb": 1.9504,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 975,
+      "total_steps": 3200,
+      "lr": 0.000267,
+      "loss": 1.3522,
+      "bpb": 1.9509,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1000,
+      "total_steps": 3200,
+      "lr": 0.000265,
+      "loss": 1.3217,
+      "bpb": 1.9068,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1025,
+      "total_steps": 3200,
+      "lr": 0.000262,
+      "loss": 1.3533,
+      "bpb": 1.9523,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1050,
+      "total_steps": 3200,
+      "lr": 0.000259,
+      "loss": 1.3285,
+      "bpb": 1.9166,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1075,
+      "total_steps": 3200,
+      "lr": 0.000257,
+      "loss": 1.3397,
+      "bpb": 1.9328,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1100,
+      "total_steps": 3200,
+      "lr": 0.000254,
+      "loss": 1.2933,
+      "bpb": 1.8658,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1125,
+      "total_steps": 3200,
+      "lr": 0.000251,
+      "loss": 1.3278,
+      "bpb": 1.9155,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1150,
+      "total_steps": 3200,
+      "lr": 0.000248,
+      "loss": 1.2994,
+      "bpb": 1.8746,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1175,
+      "total_steps": 3200,
+      "lr": 0.000245,
+      "loss": 1.3258,
+      "bpb": 1.9127,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1200,
+      "total_steps": 3200,
+      "lr": 0.000242,
+      "loss": 1.2915,
+      "bpb": 1.8632,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1225,
+      "total_steps": 3200,
+      "lr": 0.000239,
+      "loss": 1.2981,
+      "bpb": 1.8728,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1250,
+      "total_steps": 3200,
+      "lr": 0.000236,
+      "loss": 1.2872,
+      "bpb": 1.8571,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1275,
+      "total_steps": 3200,
+      "lr": 0.000233,
+      "loss": 1.2734,
+      "bpb": 1.8371,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1300,
+      "total_steps": 3200,
+      "lr": 0.00023,
+      "loss": 1.2646,
+      "bpb": 1.8244,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1325,
+      "total_steps": 3200,
+      "lr": 0.000227,
+      "loss": 1.2928,
+      "bpb": 1.8651,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1350,
+      "total_steps": 3200,
+      "lr": 0.000223,
+      "loss": 1.2479,
+      "bpb": 1.8004,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1375,
+      "total_steps": 3200,
+      "lr": 0.00022,
+      "loss": 1.2558,
+      "bpb": 1.8117,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1400,
+      "total_steps": 3200,
+      "lr": 0.000217,
+      "loss": 1.2566,
+      "bpb": 1.8129,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1425,
+      "total_steps": 3200,
+      "lr": 0.000213,
+      "loss": 1.2188,
+      "bpb": 1.7583,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1450,
+      "total_steps": 3200,
+      "lr": 0.00021,
+      "loss": 1.2288,
+      "bpb": 1.7728,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1475,
+      "total_steps": 3200,
+      "lr": 0.000206,
+      "loss": 1.2222,
+      "bpb": 1.7633,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1500,
+      "total_steps": 3200,
+      "lr": 0.000203,
+      "loss": 1.227,
+      "bpb": 1.7702,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1525,
+      "total_steps": 3200,
+      "lr": 0.000199,
+      "loss": 1.2045,
+      "bpb": 1.7377,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1550,
+      "total_steps": 3200,
+      "lr": 0.000196,
+      "loss": 1.2173,
+      "bpb": 1.7562,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1575,
+      "total_steps": 3200,
+      "lr": 0.000192,
+      "loss": 1.2039,
+      "bpb": 1.7369,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1600,
+      "total_steps": 3200,
+      "lr": 0.000188,
+      "loss": 1.2167,
+      "bpb": 1.7553,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1625,
+      "total_steps": 3200,
+      "lr": 0.000185,
+      "loss": 1.1806,
+      "bpb": 1.7033,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1650,
+      "total_steps": 3200,
+      "lr": 0.000181,
+      "loss": 1.1658,
+      "bpb": 1.6819,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1675,
+      "total_steps": 3200,
+      "lr": 0.000177,
+      "loss": 1.1545,
+      "bpb": 1.6656,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1700,
+      "total_steps": 3200,
+      "lr": 0.000174,
+      "loss": 1.1629,
+      "bpb": 1.6777,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1725,
+      "total_steps": 3200,
+      "lr": 0.00017,
+      "loss": 1.1381,
+      "bpb": 1.6419,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1750,
+      "total_steps": 3200,
+      "lr": 0.000166,
+      "loss": 1.1545,
+      "bpb": 1.6656,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1775,
+      "total_steps": 3200,
+      "lr": 0.000163,
+      "loss": 1.1196,
+      "bpb": 1.6152,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1800,
+      "total_steps": 3200,
+      "lr": 0.000159,
+      "loss": 1.1095,
+      "bpb": 1.6007,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1825,
+      "total_steps": 3200,
+      "lr": 0.000155,
+      "loss": 1.1264,
+      "bpb": 1.625,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1850,
+      "total_steps": 3200,
+      "lr": 0.000152,
+      "loss": 1.1256,
+      "bpb": 1.6239,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1875,
+      "total_steps": 3200,
+      "lr": 0.000148,
+      "loss": 1.1018,
+      "bpb": 1.5896,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1900,
+      "total_steps": 3200,
+      "lr": 0.000144,
+      "loss": 1.1241,
+      "bpb": 1.6218,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1925,
+      "total_steps": 3200,
+      "lr": 0.000141,
+      "loss": 1.1093,
+      "bpb": 1.6004,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1950,
+      "total_steps": 3200,
+      "lr": 0.000137,
+      "loss": 1.0878,
+      "bpb": 1.5693,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1975,
+      "total_steps": 3200,
+      "lr": 0.000134,
+      "loss": 1.1114,
+      "bpb": 1.6034,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2000,
+      "total_steps": 3200,
+      "lr": 0.00013,
+      "loss": 1.0983,
+      "bpb": 1.5844,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2025,
+      "total_steps": 3200,
+      "lr": 0.000127,
+      "loss": 1.1178,
+      "bpb": 1.6127,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2050,
+      "total_steps": 3200,
+      "lr": 0.000123,
+      "loss": 1.0859,
+      "bpb": 1.5666,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2075,
+      "total_steps": 3200,
+      "lr": 0.00012,
+      "loss": 1.0776,
+      "bpb": 1.5546,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2100,
+      "total_steps": 3200,
+      "lr": 0.000116,
+      "loss": 1.0748,
+      "bpb": 1.5505,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2125,
+      "total_steps": 3200,
+      "lr": 0.000113,
+      "loss": 1.0692,
+      "bpb": 1.5426,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2150,
+      "total_steps": 3200,
+      "lr": 0.000109,
+      "loss": 1.0655,
+      "bpb": 1.5372,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2175,
+      "total_steps": 3200,
+      "lr": 0.000106,
+      "loss": 1.0569,
+      "bpb": 1.5248,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2200,
+      "total_steps": 3200,
+      "lr": 0.000103,
+      "loss": 1.0546,
+      "bpb": 1.5215,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2225,
+      "total_steps": 3200,
+      "lr": 9.9e-05,
+      "loss": 1.0714,
+      "bpb": 1.5457,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2250,
+      "total_steps": 3200,
+      "lr": 9.6e-05,
+      "loss": 1.0547,
+      "bpb": 1.5216,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2275,
+      "total_steps": 3200,
+      "lr": 9.3e-05,
+      "loss": 1.0809,
+      "bpb": 1.5594,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2300,
+      "total_steps": 3200,
+      "lr": 9e-05,
+      "loss": 1.0558,
+      "bpb": 1.5232,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2325,
+      "total_steps": 3200,
+      "lr": 8.7e-05,
+      "loss": 1.039,
+      "bpb": 1.499,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2350,
+      "total_steps": 3200,
+      "lr": 8.4e-05,
+      "loss": 1.0302,
+      "bpb": 1.4862,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2375,
+      "total_steps": 3200,
+      "lr": 8.1e-05,
+      "loss": 1.027,
+      "bpb": 1.4817,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2400,
+      "total_steps": 3200,
+      "lr": 7.8e-05,
+      "loss": 1.0485,
+      "bpb": 1.5126,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2425,
+      "total_steps": 3200,
+      "lr": 7.5e-05,
+      "loss": 1.0659,
+      "bpb": 1.5378,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2450,
+      "total_steps": 3200,
+      "lr": 7.3e-05,
+      "loss": 1.0274,
+      "bpb": 1.4822,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2475,
+      "total_steps": 3200,
+      "lr": 7e-05,
+      "loss": 1.0333,
+      "bpb": 1.4907,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2500,
+      "total_steps": 3200,
+      "lr": 6.7e-05,
+      "loss": 1.0443,
+      "bpb": 1.5066,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2525,
+      "total_steps": 3200,
+      "lr": 6.5e-05,
+      "loss": 1.0247,
+      "bpb": 1.4784,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2550,
+      "total_steps": 3200,
+      "lr": 6.3e-05,
+      "loss": 1.0146,
+      "bpb": 1.4637,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2575,
+      "total_steps": 3200,
+      "lr": 6e-05,
+      "loss": 1.0274,
+      "bpb": 1.4822,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2600,
+      "total_steps": 3200,
+      "lr": 5.8e-05,
+      "loss": 1.0278,
+      "bpb": 1.4828,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2625,
+      "total_steps": 3200,
+      "lr": 5.6e-05,
+      "loss": 1.0086,
+      "bpb": 1.4551,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2650,
+      "total_steps": 3200,
+      "lr": 5.4e-05,
+      "loss": 1.0068,
+      "bpb": 1.4526,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2675,
+      "total_steps": 3200,
+      "lr": 5.2e-05,
+      "loss": 1.0344,
+      "bpb": 1.4923,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2700,
+      "total_steps": 3200,
+      "lr": 5e-05,
+      "loss": 1.0376,
+      "bpb": 1.4969,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2725,
+      "total_steps": 3200,
+      "lr": 4.8e-05,
+      "loss": 1.0448,
+      "bpb": 1.5074,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2750,
+      "total_steps": 3200,
+      "lr": 4.6e-05,
+      "loss": 0.9961,
+      "bpb": 1.4371,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2775,
+      "total_steps": 3200,
+      "lr": 4.4e-05,
+      "loss": 1.0104,
+      "bpb": 1.4577,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2800,
+      "total_steps": 3200,
+      "lr": 4.3e-05,
+      "loss": 0.9957,
+      "bpb": 1.4364,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2825,
+      "total_steps": 3200,
+      "lr": 4.1e-05,
+      "loss": 1.0323,
+      "bpb": 1.4893,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2850,
+      "total_steps": 3200,
+      "lr": 4e-05,
+      "loss": 1.0039,
+      "bpb": 1.4483,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2875,
+      "total_steps": 3200,
+      "lr": 3.8e-05,
+      "loss": 1.0164,
+      "bpb": 1.4663,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2900,
+      "total_steps": 3200,
+      "lr": 3.7e-05,
+      "loss": 0.9999,
+      "bpb": 1.4425,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2925,
+      "total_steps": 3200,
+      "lr": 3.6e-05,
+      "loss": 0.9852,
+      "bpb": 1.4213,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2950,
+      "total_steps": 3200,
+      "lr": 3.5e-05,
+      "loss": 1.0258,
+      "bpb": 1.4799,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 2975,
+      "total_steps": 3200,
+      "lr": 3.4e-05,
+      "loss": 0.9938,
+      "bpb": 1.4337,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 3000,
+      "total_steps": 3200,
+      "lr": 3.3e-05,
+      "loss": 1.0085,
+      "bpb": 1.4549,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 3025,
+      "total_steps": 3200,
+      "lr": 3.2e-05,
+      "loss": 1.0018,
+      "bpb": 1.4453,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 3050,
+      "total_steps": 3200,
+      "lr": 3.2e-05,
+      "loss": 1.016,
+      "bpb": 1.4657,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 3075,
+      "total_steps": 3200,
+      "lr": 3.1e-05,
+      "loss": 1.0053,
+      "bpb": 1.4503,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 3100,
+      "total_steps": 3200,
+      "lr": 3.1e-05,
+      "loss": 1.0041,
+      "bpb": 1.4486,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 3125,
+      "total_steps": 3200,
+      "lr": 3e-05,
+      "loss": 0.9957,
+      "bpb": 1.4365,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 3150,
+      "total_steps": 3200,
+      "lr": 3e-05,
+      "loss": 0.9962,
+      "bpb": 1.4372,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 3175,
+      "total_steps": 3200,
+      "lr": 3e-05,
+      "loss": 1.0074,
+      "bpb": 1.4534,
+      "vram_mb": 9503.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 3200,
+      "total_steps": 3200,
+      "lr": 3e-05,
+      "loss": 0.9951,
+      "bpb": 1.4357,
+      "vram_mb": 9503.5
+    }
+  ]
+}
