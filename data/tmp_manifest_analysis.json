@@ -1,0 +1,6 @@
+{
+  "report_path": "data/m3_eval_comm_bench_omniformat_samples.json",
+  "checkpoint": "checkpoints/sft_v2_base_omniformat.pt",
+  "ckpt_sha256": "ee7f19be80638b960e1ed8c51441296d2cc15bff3fc52a172d8b84509d513fd6",
+  "created_at": 1797093169.69
+}

@@ -1,0 +1,59 @@
+=== 1. JSON 不合法样本 ===
+
+--- comm_bench_0003 [split_4line_company_bare_room]
+INPUT: '收件人: 盛诹\n手机号码: 19862354531\n所在地区: 云南省临沧市双江拉祜族佤族布朗族傣族自治县勐库镇\n详细地址: 公园西路1197号富豪花园C座2210室威科姆电子科技有限公司'
+RAW_OUT: '{"recipient_name":"盛诹","phone":"19862354531","province":"云南省","city":"临沧市","district":"双江拉祜族佤族布朗族傣族自治县","street":"勐库镇","detail_address":"公园西路1197号富豪花园C座2210室威科姆电子科技有�'
+
+--- comm_bench_0014 [split_4line_company_bare_room]
+INPUT: '收件人: 舐痴濑撑\n手机号码: 13073145596\n所在地区: 安徽省合肥市肥东县肥东经济开发区管理委员会\n详细地址: 终至石杨东路192号棋募裰创业园C座2601仵泛驶建筑设计院'
+RAW_OUT: '{"recipient_name":"舐痴濑撑","phone":"13073145596","province":"安徽省","city":"合肥市","district":"肥东县","street":"肥东经济开发区管理委员会","detail_address":"终至石杨东路192号棋募裰创业园C座2601仵泛驶建筑设计院'
+
+--- comm_bench_0244 [road_intersection_direction]
+INPUT: '【收件人】梅帷【手机号码】18690812453【收货地址】福建省龙岩市长汀县宣成乡终至石杨东路与昌岗中路交叉口东北角浦发银行大厦15楼斯春秋时代文化传媒有限公司'
+RAW_OUT: '{"recipient_name":"梅帷","phone":"18690812453","province":"福建省","city":"龙岩市","district":"长汀县","street":"宣成乡","detail_address":"终至石杨东路与昌岗中路交叉口东北角浦发银行大厦15楼斯春秋时代文化传媒有�'
+
+--- comm_bench_0255 [short_prov_city_abbrev]
+INPUT: '收件人：码枣，手机号码：13106004749，地址：广西 玉林 北流市民乐镇今陕西北路672号锣湾珠城大厦A栋2801咫鲐吩生物科技有限公司'
+RAW_OUT: '{"recipient_name":"码枣","phone":"13106004749","province":"广西壮族自治区","city":"玉林市","district":"民乐镇","street":"今陕西北路672号锣湾珠城大厦A栋2801咫鲐吩生物科技有限公司"}'
+
+--- comm_bench_0262 [short_prov_city_abbrev]
+INPUT: '收件人：卫痼彝，手机号码：19863055556，地址：山西 运城 河津市赵家庄街道辁裰村工业区5号厂房一楼仓库'
+RAW_OUT: '{"recipient_name":"卫痼彝","phone":"19863055556","province":"山西省","city":"运城市","district":"河津庄街道","street":"辁裰村工业区5号厂房一楼仓库"}'
+
+--- comm_bench_0279 [missing_province_with_street]
+INPUT: '收件人: 范叁\n手机号码: 13732533165\n所在地区: 长治市上党区长治市经济技术开发区上党区部分\n详细地址: 华伦斯坦大街683号纽约帝国大厦2007室深圳国叶实业有限公司'
+RAW_OUT: '{"recipient_name":"范叁","phone":"13732533165","province":"山西省","city":"长治市","district":"上党区","street":"长治市经济技术开发区上党区部分","detail_address":"华伦斯坦大街683号纽约帝国大厦2007室深圳国叶实业有�'
+
+--- comm_bench_0284 [missing_province_with_street]
+INPUT: '收件人: 谈改缜\n手机号码: +86138✨1619/9521\n所在地区: 黄山市徽州区安徽徽州经济开发区\n详细地址: 筲箕湾东大街1968号附设园林花园14层殉造鹩供应链管理有限公司前台'
+RAW_OUT: '{"recipient_name":"谈改缜","phone":"13816199521","province":"安徽省","city":"黄山市","district":"徽州区","street":"安徽徽州经济开发区","detail_address":"筲箕湾东大街1968号附设园林花园14层殉造鹩供应链管理有限公司'
+
+--- comm_bench_0336 [municipality_all_layouts]
+INPUT: '收货人:疵氓 | 电话:19844108915 | 所在地区:北京市通州区张家湾镇 | 详细收货地址:北至土城南路与建国门南大街交叉口西北角织造府西花园10楼称恒丰金业科技有限公司'
+RAW_OUT: '{"recipient_name":"疵氓","phone":"19844108915","province":"北京市","city":"北京市","district":"通州区","street":"张家湾镇","detail_address":"北至土城南路与建国门南大街交叉口西北角织造府西花园10楼称恒丰金业科技�'
+
+=== 2. missing_province_with_street 桶逐字段差异 ===
+
+--- comm_bench_0279 json_valid=False
+INPUT: '收件人: 范叁\n手机号码: 13732533165\n所在地区: 长治市上党区长治市经济技术开发区上党区部分\n详细地址: 华伦斯坦大街683号纽约帝国大厦2007室深圳国叶实业有限公司'
+  recipient_name: GOLD='范叁'  PRED=''
+  phone: GOLD='13732533165'  PRED=''
+  province: GOLD='山西省'  PRED=''
+  city: GOLD='长治市'  PRED=''
+  district: GOLD='上党区'  PRED=''
+  street: GOLD='长治市经济技术开发区上党区部分'  PRED=''
+  detail_address: GOLD='华伦斯坦大街683号纽约帝国大厦2007室深圳国叶实业有限公司'  PRED=''
+
+--- comm_bench_0284 json_valid=False
+INPUT: '收件人: 谈改缜\n手机号码: +86138✨1619/9521\n所在地区: 黄山市徽州区安徽徽州经济开发区\n详细地址: 筲箕湾东大街1968号附设园林花园14层殉造鹩供应链管理有限公司前台'
+  recipient_name: GOLD='谈改缜'  PRED=''
+  phone: GOLD='13816199521'  PRED=''
+  province: GOLD='安徽省'  PRED=''
+  city: GOLD='黄山市'  PRED=''
+  district: GOLD='徽州区'  PRED=''
+  street: GOLD='安徽徽州经济开发区'  PRED=''
+  detail_address: GOLD='筲箕湾东大街1968号附设园林花园14层殉造鹩供应链管理有限公司前台'  PRED=''
+
+--- comm_bench_0288 json_valid=True
+INPUT: '收件人: 饼亭\n手机号码: 15873705073\n所在地区: 长治市长子县碾张乡\n详细地址: 望海南路1624号雅宝东方国际广场66楼'
+  province: GOLD='山西省'  PRED='吉林省'

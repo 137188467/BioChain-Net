@@ -1,0 +1,39 @@
+D:\SourceCode\BioChain-Net\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at B:/src/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+{
+  "git_commit": "9e98a43",
+  "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e",
+  "ckpt_sha256": "ee7f19be80638b960e1ed8c51441296d2cc15bff3fc52a172d8b84509d513fd6",
+  "samples": 900,
+  "json_parse_rate": 1.0,
+  "field_accuracy": 0.9998,
+  "exact_match": 0.9989,
+  "per_field_accuracy": {
+    "recipient_name": 0.9989,
+    "phone": 1.0,
+    "province": 1.0,
+    "city": 1.0,
+    "district": 1.0,
+    "street": 1.0,
+    "detail_address": 1.0
+  },
+  "mask_fidelity": 1.0,
+  "masked_field_accuracy": 1.0,
+  "masked_samples": 300,
+  "complex_phone_accuracy": 1.0,
+  "complex_phone_samples": 302,
+  "mean_latency_ms": 67.87,
+  "buckets": {
+    "hk_macau_tw_local_aug": {
+      "samples": 600,
+      "field_accuracy": 0.9998,
+      "exact_match": 0.9983
+    },
+    "masked_room_suffix_aug": {
+      "samples": 300,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    }
+  },
+  "blind_test_sha256": "d5259ac4a224ae7a0bde7cc402788d2e7c20c2d265cba9b62b82e2f227637d6f"
+}

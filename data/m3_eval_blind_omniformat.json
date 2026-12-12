@@ -1,0 +1,112 @@
+{
+  "git_commit": "9e98a43",
+  "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e",
+  "ckpt_sha256": "ee7f19be80638b960e1ed8c51441296d2cc15bff3fc52a172d8b84509d513fd6",
+  "samples": 1200,
+  "json_parse_rate": 1.0,
+  "field_accuracy": 0.9988,
+  "exact_match": 0.9917,
+  "per_field_accuracy": {
+    "recipient_name": 0.9983,
+    "phone": 0.9992,
+    "province": 0.9942,
+    "city": 1.0,
+    "district": 1.0,
+    "street": 1.0,
+    "detail_address": 1.0
+  },
+  "mask_fidelity": 0.9732,
+  "masked_field_accuracy": 0.9962,
+  "masked_samples": 112,
+  "complex_phone_accuracy": 0.9956,
+  "complex_phone_samples": 227,
+  "mean_latency_ms": 66.75,
+  "buckets": {
+    "complex_phone": {
+      "samples": 142,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "emoji": {
+      "samples": 53,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "english_mix": {
+      "samples": 58,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "fullwidth": {
+      "samples": 61,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "glued_colloquial": {
+      "samples": 59,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_macau_tw": {
+      "samples": 56,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "incomplete_district": {
+      "samples": 33,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "incomplete_province": {
+      "samples": 56,
+      "field_accuracy": 0.9872,
+      "exact_match": 0.9107
+    },
+    "masked_privacy": {
+      "samples": 112,
+      "field_accuracy": 0.9962,
+      "exact_match": 0.9732
+    },
+    "municipality": {
+      "samples": 49,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "negation_override": {
+      "samples": 92,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "sender_interference": {
+      "samples": 58,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "special_symbols": {
+      "samples": 51,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "standard": {
+      "samples": 91,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "trad_simp_mix": {
+      "samples": 74,
+      "field_accuracy": 0.9961,
+      "exact_match": 0.973
+    },
+    "traditional": {
+      "samples": 81,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "typo": {
+      "samples": 74,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    }
+  },
+  "blind_test_sha256": "26657149f4e211f5270457aec94bf504a09cafe2f906ad56599eb6379ae6914a"
+}

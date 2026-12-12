@@ -1,0 +1,89 @@
+D:\SourceCode\BioChain-Net\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at B:/src/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+{
+  "git_commit": "9e98a43",
+  "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e",
+  "ckpt_sha256": "9669976407db9f3afb80365e194ec01f2eec55d0a48a506c323f3c3c5528adef",
+  "samples": 12,
+  "json_parse_rate": 1.0,
+  "field_accuracy": 0.9762,
+  "exact_match": 0.9167,
+  "per_field_accuracy": {
+    "recipient_name": 1.0,
+    "phone": 1.0,
+    "province": 0.9167,
+    "city": 1.0,
+    "district": 1.0,
+    "street": 1.0,
+    "detail_address": 0.9167
+  },
+  "mask_fidelity": 1.0,
+  "masked_field_accuracy": 1.0,
+  "masked_samples": 1,
+  "complex_phone_accuracy": 1.0,
+  "complex_phone_samples": 2,
+  "mean_latency_ms": 610.52,
+  "buckets": {
+    "bracket_labels": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_8digit": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_plus852": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "macau_8digit": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "macau_plus853": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "masked_room_suffix_emoji": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "municipality_dash_phone": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "postal_code": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "split_form_company_bare_room": {
+      "samples": 1,
+      "field_accuracy": 0.7143,
+      "exact_match": 0.0
+    },
+    "traditional_name_fidelity": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "tw_10digit": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "tw_lane": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    }
+  },
+  "blind_test_sha256": "636fbd6409b9ca051e6729a420a37eb918cbb1ef04083729d3c554d451719cb2"
+}

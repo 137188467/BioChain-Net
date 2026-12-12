@@ -1,6 +1,6 @@
 {
   "report_path": "data/m3_eval_current_samples.json",
   "checkpoint": "checkpoints/sft_v2_base.pt",
-  "ckpt_sha256": "ba81aad1350d53041619a602217b6df367fcc48c2affafdcb3de10f45f40bd9d",
-  "created_at": 1797069779.846
+  "ckpt_sha256": "ee7f19be80638b960e1ed8c51441296d2cc15bff3fc52a172d8b84509d513fd6",
+  "created_at": 1797093022.958
 }

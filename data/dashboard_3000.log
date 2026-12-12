@@ -3,9 +3,9 @@
 > tsx server.ts
 
 BioChain-Net V2.0 研发验证工作台运行中: http://0.0.0.0:3000
-[v2 worker v2_base] D:\SourceCode\BioChain-Net\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at B:/src/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
-  cpu = _conversion_method_template(device=torch.device("cpu"))
 [v2 worker v2_small] D:\SourceCode\BioChain-Net\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at B:/src/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+[v2 worker v2_base] D:\SourceCode\BioChain-Net\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at B:/src/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
   cpu = _conversion_method_template(device=torch.device("cpu"))
 [V2NeuralBridge] v2_small 预热就绪 (checkpoints/sft_v2_small.pt, AMD Radeon(TM) 8060S Graphics, torch.bfloat16)
 [V2NeuralBridge] v2_base 预热就绪 (checkpoints/sft_v2_base.pt, AMD Radeon(TM) 8060S Graphics, torch.bfloat16)

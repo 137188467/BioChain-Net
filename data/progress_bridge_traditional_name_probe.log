@@ -1,0 +1,2 @@
+[bridge] tailing data/retrain_traditional_name_probe.log -> data/training_progress.json (epochs=1, samples=6000, tier=v2_base)
+[bridge] done -> checkpoints\sft_v2_base_traditional_name_probe.pt arch=49fa6ac5116c elapsed=299.4s

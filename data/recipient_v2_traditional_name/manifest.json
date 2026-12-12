@@ -1,0 +1,8 @@
+{
+  "seed": 42,
+  "rows": 1000,
+  "name_pairs": 31,
+  "hard_case_leaks": 0,
+  "blind_test_leaks": 0,
+  "sha256": "9bb4635f250d60b99b5ad701f3bb56787fd0fdebcefb93b89e4e6669fd125172"
+}
