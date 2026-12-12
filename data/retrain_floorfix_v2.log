@@ -1,0 +1,6 @@
+D:\SourceCode\BioChain-Net\.venv\Lib\site-packages\torch\_subclasses\functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at B:/src/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+{"stage": "M3_sft", "epoch": 1, "step": 50, "total_steps": 125, "lr": 0.000119, "loss": 0.0043, "vram_mb": 3159.9}
+{"stage": "M3_sft", "epoch": 1, "step": 100, "total_steps": 125, "lr": 2.5e-05, "loss": 0.003, "vram_mb": 3159.9}
+{"stage": "M3_sft_val", "epoch": 1, "val_loss": 0.003}
+Saved verified M3 SFT checkpoint to checkpoints\sft_v2_base_floorfix_v2_probe.pt (arch_hash=49fa6ac5116c, elapsed=127.6s)

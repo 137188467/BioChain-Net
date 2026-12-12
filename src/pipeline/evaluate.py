@@ -53,6 +53,7 @@ def evaluate_model_on_jsonl(
     limit: int | None = None,
     task_name: str = "recipient_extraction",
     batch_size: int = 32,
+    include_samples: bool = False,
 ) -> dict[str, Any]:
     path = Path(jsonl_path)
     rows: list[tuple[str, str, str, dict[str, str]]] = []
@@ -83,6 +84,7 @@ def evaluate_model_on_jsonl(
 
     per_field_hits: dict[str, int] = {f: 0 for f in CANONICAL_FIELDS}
     bucket_stats: dict[str, dict[str, int]] = {}
+    sample_results: list[dict[str, Any]] = []
 
     t0 = time.perf_counter()
     preds = infer_batch(
@@ -92,7 +94,7 @@ def evaluate_model_on_jsonl(
         batch_size=batch_size,
         max_new_bytes=256,
     )
-    for (_, _, cat, target), pred_out in zip(rows, preds):
+    for index, ((raw_text, _, cat, target), pred_out) in enumerate(zip(rows, preds)):
         pred = pred_out["fields"]
 
         total += 1
@@ -104,16 +106,33 @@ def evaluate_model_on_jsonl(
 
         all_match = True
         sample_field_hits = 0
+        field_matches: dict[str, bool] = {}
         for field in CANONICAL_FIELDS:
+            matched = pred.get(field, "") == target[field]
+            field_matches[field] = matched
             field_total += 1
             b["field_total"] += 1
-            if pred.get(field, "") == target[field]:
+            if matched:
                 field_hits += 1
                 per_field_hits[field] += 1
                 b["field_hits"] += 1
                 sample_field_hits += 1
             else:
                 all_match = False
+        if include_samples:
+            sample_results.append({
+                "id": f"v2_{index:06d}",
+                "category": cat,
+                "region": target["province"],
+                "text": raw_text,
+                "gold": target,
+                "pred": pred,
+                "ok": field_matches,
+                "exact": all_match,
+                "confidence": pred_out["confidence"],
+                "fallback": False,
+                "steps": 0,
+            })
         if all_match:
             exact_hits += 1
             b["exact"] += 1
@@ -143,7 +162,7 @@ def evaluate_model_on_jsonl(
         for k, v in sorted(bucket_stats.items())
     }
 
-    return {
+    report = {
         "samples": total,
         "json_parse_rate": round(json_valid_count / max(1, total), 4),
         "field_accuracy": round(field_hits / max(1, field_total), 4),
@@ -160,6 +179,9 @@ def evaluate_model_on_jsonl(
         "buckets": buckets_out,
         "blind_test_sha256": file_sha256(path),
     }
+    if include_samples:
+        report["results"] = sample_results
+    return report
 
 
 def main() -> None:
@@ -170,10 +192,19 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--out", default="data/v2_eval_report.json")
+    parser.add_argument("--set-active", action="store_true")
+    parser.add_argument("--active-manifest", default="data/v2_active_eval.json")
     args = parser.parse_args()
 
     model, dm = load_model_from_config(args.config, args.checkpoint)
-    metrics = evaluate_model_on_jsonl(model, args.blind_test, dm.info.device, limit=args.limit, batch_size=args.batch_size)
+    metrics = evaluate_model_on_jsonl(
+        model,
+        args.blind_test,
+        dm.info.device,
+        limit=args.limit,
+        batch_size=args.batch_size,
+        include_samples=args.set_active,
+    )
     report = {
         "git_commit": _git_commit(),
         "arch_hash": model.arch_hash,
@@ -182,6 +213,18 @@ def main() -> None:
     }
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    if args.set_active:
+        manifest = {
+            "report_path": args.out,
+            "checkpoint": args.checkpoint,
+            "ckpt_sha256": report["ckpt_sha256"],
+            "created_at": round(time.time(), 3),
+        }
+        manifest_path = Path(args.active_manifest)
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = manifest_path.with_suffix(manifest_path.suffix + ".tmp")
+        tmp_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp_path.replace(manifest_path)
     print(json.dumps(report, ensure_ascii=False, indent=2))
 
 

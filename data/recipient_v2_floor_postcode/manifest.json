@@ -1,0 +1,10 @@
+{
+  "seed": 42,
+  "taiwan_rows": 2000,
+  "control_rows": 500,
+  "floor_89_included": true,
+  "postcode_excluded_from_detail_address": true,
+  "blind_test_leaks": 0,
+  "hard_case_leaks": 0,
+  "sha256": "e19d7bda31e88e0b9284995ca6b369e9945ac46026914b51db40961cceabc0fc"
+}

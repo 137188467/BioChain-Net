@@ -559,7 +559,7 @@
         <div class="bg-surface border border-line rounded overflow-hidden">
           <div class="px-5 py-3.5 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 class="font-display font-semibold text-sm text-ink">本地评测样本探查（历史基线与字段对照）</h2>
+              <h2 class="font-display font-semibold text-sm text-ink">本地评测样本探查（当前权重 V2 盲测与字段对照）</h2>
               <p id="eval-subtitle" class="text-xs text-muted mt-0.5">加载中...</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -677,7 +677,7 @@
         btn.classList.toggle('text-slate-600', !active);
         btn.classList.toggle('hover:bg-surface/70', !active);
       });
-      if (viewId === 'evaluation' && !state.evalData) {
+      if (viewId === 'evaluation') {
         loadEvalData();
       }
     }
@@ -1055,18 +1055,25 @@
 
     async function loadEvalData() {
       try {
-        const res = await fetch('/results.json');
+        const res = await fetch('/results.json', { cache: 'no-store' });
         state.evalData = await res.json();
         const rows = state.evalData.results || [];
         const total = rows.length;
         const fieldAcc = ((state.evalData.summary?.field_accuracy || 0) * 100).toFixed(2);
         const exactAcc = ((state.evalData.summary?.exact_sample_rate || 0) * 100).toFixed(2);
-        document.getElementById('nav-e-state').textContent = `${total}条`;
-        document.getElementById('eval-subtitle').textContent = `当前加载 ${total} 条本地测试集参考样本（旧基线字段准确率 ${fieldAcc}% · 整句 ${exactAcc}%，M3 完成后自动切换 V2 盲测报告）`;
+        const binding = state.evalData.binding || {};
+        const currentHash = String(binding.current_checkpoint_sha256 || '').slice(0, 12);
+        if (binding.status === 'current') {
+          document.getElementById('nav-e-state').textContent = `${total}条`;
+          document.getElementById('eval-subtitle').textContent = `当前权重 ${currentHash}… · ${total} 条 V2 盲测样本（字段 ${fieldAcc}% · 整句 ${exactAcc}%）`;
+        } else {
+          document.getElementById('nav-e-state').textContent = '待评测';
+          document.getElementById('eval-subtitle').textContent = `当前权重 ${currentHash || '未知'}… · 报告过期或尚未生成，待重新评测（不再显示旧 V1 结果）`;
+        }
         renderEvalTable();
       } catch {
         document.getElementById('eval-table-body').innerHTML =
-          '<tr><td colspan="7" class="py-8 text-center text-muted">未能加载本地测试集数据</td></tr>';
+          '<tr><td colspan="7" class="py-8 text-center text-muted">未能加载当前权重的 V2 评测数据</td></tr>';
       }
     }
 
@@ -1085,7 +1092,10 @@
 
       const tbody = document.getElementById('eval-table-body');
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-muted">当前筛选条件下没有匹配的样本</td></tr>';
+        const message = state.evalData.binding?.status === 'current'
+          ? '当前筛选条件下没有匹配的样本'
+          : '当前权重尚无哈希匹配的逐样本 V2 报告，请先运行带 --set-active 的评测';
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-muted">${message}</td></tr>`;
         return;
       }
 

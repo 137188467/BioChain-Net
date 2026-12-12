@@ -4,6 +4,7 @@
  */
 
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
@@ -24,6 +25,8 @@ const ROOT = __dirname;
 const DASHBOARD_PATH = path.join(ROOT, "public", "dashboard.html");
 const PROGRESS_PATH = path.join(ROOT, "data", "training_progress.json");
 const LAST_TRAINING_PATH = path.join(ROOT, "data", "last_training.json");
+const ACTIVE_CHECKPOINT_PATH = path.join(ROOT, "checkpoints", "sft_v2_base.pt");
+const ACTIVE_EVAL_MANIFEST_PATH = path.join(ROOT, "data", "v2_active_eval.json");
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -40,6 +43,66 @@ app.use((_req, res, next) => {
 });
 
 const runtime = new BioChainRuntime();
+
+type ActiveEvalManifest = {
+  report_path: string;
+  checkpoint: string;
+  ckpt_sha256: string;
+  created_at: number;
+};
+
+type V2EvalReport = {
+  ckpt_sha256: string;
+  arch_hash: string;
+  samples: number;
+  field_accuracy: number;
+  exact_match: number;
+  mean_latency_ms: number;
+  results?: unknown[];
+};
+
+function currentV2EvalPayload() {
+  const currentHash = fs.existsSync(ACTIVE_CHECKPOINT_PATH)
+    ? createHash("sha256").update(fs.readFileSync(ACTIVE_CHECKPOINT_PATH)).digest("hex")
+    : null;
+  const binding: Record<string, unknown> = {
+    status: "stale",
+    current_checkpoint: "checkpoints/sft_v2_base.pt",
+    current_checkpoint_sha256: currentHash,
+    report_checkpoint_sha256: null,
+    reason: "当前权重尚未生成逐样本 V2 评测报告",
+  };
+  if (currentHash && fs.existsSync(ACTIVE_EVAL_MANIFEST_PATH)) {
+    try {
+      const manifest = JSON.parse(fs.readFileSync(ACTIVE_EVAL_MANIFEST_PATH, "utf-8")) as ActiveEvalManifest;
+      const reportPath = path.resolve(ROOT, manifest.report_path);
+      const report = JSON.parse(fs.readFileSync(reportPath, "utf-8")) as V2EvalReport;
+      binding.report_checkpoint_sha256 = manifest.ckpt_sha256;
+      binding.report_path = manifest.report_path;
+      binding.generated_at = manifest.created_at;
+      if (manifest.ckpt_sha256 === currentHash && report.ckpt_sha256 === currentHash && Array.isArray(report.results)) {
+        return {
+          summary: {
+            total_samples: report.samples,
+            field_accuracy: report.field_accuracy,
+            exact_sample_rate: report.exact_match,
+            ms_per_sample: report.mean_latency_ms,
+          },
+          results: report.results,
+          binding: { ...binding, status: "current", reason: null },
+        };
+      }
+      binding.reason = "活动报告与当前权重哈希不一致，或报告缺少逐样本结果";
+    } catch {
+      binding.reason = "活动评测清单或报告无法读取";
+    }
+  }
+  return {
+    summary: { total_samples: 0, field_accuracy: 0, exact_sample_rate: 0, ms_per_sample: 0 },
+    results: [],
+    binding,
+  };
+}
 
 type ModelTier = "v2_small" | "v2_base";
 
@@ -181,8 +244,8 @@ app.get(["/", "/index.html"], (_req, res) => {
 });
 
 app.get("/results.json", (_req, res) => {
-  const payload = runtime.getEvaluationResults();
-  res.json(payload);
+  res.setHeader("Cache-Control", "no-store");
+  res.json(currentV2EvalPayload());
 });
 
 app.get("/api/health", (_req, res) => {
