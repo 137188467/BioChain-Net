@@ -1,0 +1,27 @@
+{
+  "created": "2026-12-13",
+  "seed": 20261213,
+  "total": 98236,
+  "sources": {
+    "omniformat": 90000,
+    "geo_exhaustive_r1": 2884,
+    "geo_boost_r2": 3052,
+    "hk_macau_alias": 2300
+  },
+  "cross_source_dupes_removed": 0,
+  "mandatory_layers": [
+    "data/recipient_v2_geo_exhaustive/train_geo_aug.jsonl",
+    "data/recipient_v2_geo_exhaustive/train_geo_aug_r2.jsonl",
+    "data/recipient_v2_hk_macau_alias/train_hk_macau_aug.jsonl"
+  ],
+  "geo_categories": {
+    "mo_alias_local_phone": 900,
+    "hk_alias_local_phone": 1400,
+    "geo_county_city_boundary": 1520,
+    "geo_province_infer": 3184,
+    "geo_province_fidelity": 860,
+    "geo_short_abbrev": 372
+  },
+  "val": "data/recipient_v2_omniformat/val.jsonl",
+  "blind_test": "data/recipient_v2_preserve_fixed/blind_test.jsonl"
+}
