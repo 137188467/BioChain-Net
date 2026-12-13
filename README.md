@@ -7,7 +7,20 @@
 
 ---
 
-## 当前状态（如实记录，2026-12-10）
+## 当前状态（V2.0 · 2026-12-14）
+
+**当前主权重 `sft_v2_base.pt` = 整合全量重训候选 `be06185a`**（98,236 条整合集 × 4 轮，从 `pretrain_v2_base_v2.pt` 起步，端到端纯神经 Seq2JSON，字节级 264 词表零 OOV）。六道门禁全部历史新高：
+
+| 全枚举地理探针 | 永久硬case | 900 独立留出 | 1,200 冻结盲测 | 500 开放商业基准 | 自动化合规 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **99.64%** | **12/13** | **100%** | **99.58%** | **99.2%**（JSON 100%） | pytest 13/13 |
+
+- 盲测缺省份桶 98.21%（omniformat 稀释事故 91.07% 已收复）；港澳台别名（`香港九龙旺角`、`澳门氹仔 +853`）两条已知回退已修复。
+- 唯一剩余硬case `tw_postcode_floor` 涉及邮编金标口径冲突，待口径拍板后判定。
+- **权重切换六项门禁**（pytest → 全枚举地理探针 → 永久硬case → 留出 → 盲测 → 商业基准）与**能力防遗忘三层机制**见 [`CONSTRAINTS.md`](CONSTRAINTS.md) 第五节。
+- 双线训练：本地（AMD gfx1151 ROCm）与 Google Colab 同数据集同配方，见 [`notebooks/colab_train.ipynb`](notebooks/colab_train.ipynb)（支持零上传从零预训练）。
+
+### 历史：V1 脉冲序列标注阶段（2026-12-10 存档）
 
 决策层为**逐槽位独立多标签 BiLSTM + CRF** 序列标注头（`bio_per_slot`），输入仅「可学习字符嵌入 + 脉冲电位」，无规则特征。7 个槽位：姓名 / 电话 / 省 / 市 / 区县 / **街道（乡级行政单位，可选）** / 详细地址。
 
@@ -218,6 +231,23 @@ BioChain-Net/
 
 ## 数据资产
 
+**V2.0 现役资产：**
+
+| 路径 | 内容 |
+| :--- | :--- |
+| `data/recipient_v2_consolidated/train.jsonl` | **现役整合训练集**：98,236 条（omniformat 90k + 地理穷举常驻层 5,936 + 港澳别名 2,300，零泄漏零重复） |
+| `data/recipient_v2_geo_exhaustive/` | **地理穷举常驻层（不可丢弃）**：337 地级市推省/省级保真/县级市边界/短简称，含两轮加权增量 |
+| `data/recipient_v2_hk_macau_alias/` | 港澳别名与本地电话增广 2,300 条（45 种香港区域 × 8位/+852 全形态；氹仔/半岛/路环 × +853） |
+| `data/eval_geo_probe/geo_probe.jsonl` | **全枚举地理探针**（549 条，P0 门禁）：337 城推省 + 省级保真 + 县级市边界 |
+| `data/eval_edge_cases/commercial_open_benchmark.jsonl` | 500 条独立开放商业基准（20 桶全形态：乱码字节保真/多行拆分/否定改寄/脱敏全位置等） |
+| `data/eval_edge_cases/user_hard_cases.jsonl` | 13 条永久回归硬case（用户实报问题登记制） |
+| `data/recipient_v2_preserve_fixed/blind_test.jsonl` | 1,200 条冻结盲测（SHA-256 锁定，严禁定向补训） |
+| `data/recipient_v2_commercial_eval/validation_aug.jsonl` | 900 条独立留出集（港澳 600 + 脱敏 300） |
+| `data/recipient_v2_omniformat/` | omniformat 全形态训练集 90,000 条 + val 1,600 条 |
+| `data/pretrain_corpus_v2/` | M2 预训练语料 ~175MB（公开源可重建，脚本 `src/data/fetch_open_corpora.py`） |
+
+**V1 历史资产：**
+
 | 路径 | 内容 |
 | :--- | :--- |
 | `data/admin/` | 国家统计局口径省市区 + 港澳台补全 |
@@ -236,9 +266,22 @@ BioChain-Net/
 
 ## 检查点（gitignore）
 
+**V2.0 现役：**
+
 | 产物 | 说明 |
 | :--- | :--- |
-| `checkpoints/biochain_street_w6.pt` | **当前最佳**：逐槽位多标签 + 加权，7 字段 85.7%/51.7% |
+| `checkpoints/sft_v2_base.pt` | **当前主权重 `be06185a`**：整合 98,236 条 × 4 轮；盲测 99.58% / 留出 100% / 商业 99.2% / 地理探针 99.64% / 硬case 12/13 |
+| `checkpoints/sft_v2_base.before_consolidated_20261214.pt` | 上一任主权重 ee7f19be（omniformat）备份 |
+| `checkpoints/sft_v2_base_consolidated.pt` | 当前主权重源文件 |
+| `checkpoints/sft_v2_base_geofix_probe.pt` / `sft_v2_base_geofix_r2.pt` / `sft_v2_base_hkmacau_r3.pt` | 三轮增量候选对照（r3 硬case 12/13 曾最佳） |
+| `checkpoints/pretrain_v2_base_v2.pt` | M2 预训练基座（3,200 步，BPB 8.19→1.55） |
+| `checkpoints/sft_v2_base.before_candidate_20261212.pt` / `sft_v2_base_candidate_20261212.pt` | namefull 时代主权重与备份 |
+
+**V1 历史：**
+
+| 产物 | 说明 |
+| :--- | :--- |
+| `checkpoints/biochain_street_w6.pt` | V1 最佳：逐槽位多标签 + 加权，7 字段 85.7%/51.7% |
 | `checkpoints/biochain_perslot_431.pt` | 逐槽位多标签（直辖市修复，6 字段旧数据） |
 | `checkpoints/biochain_raw_p3.pt` | 彻底 raw + MLP（76.9%） |
 | `checkpoints/biochain_awake.pt` / `biochain_consolidated.pt` | 清醒期 / 睡眠期机制验证 |
