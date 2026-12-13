@@ -1,0 +1,2 @@
+[bridge] tailing data/retrain_hkmacau_r3.log -> data/training_progress.json (epochs=1, samples=7667, tier=v2_base)
+[bridge] done -> checkpoints\sft_v2_base_hkmacau_r3.pt arch=49fa6ac5116c elapsed=368.7s

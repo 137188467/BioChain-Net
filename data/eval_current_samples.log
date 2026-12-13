@@ -9,4 +9,4 @@ Traceback (most recent call last):
   File "D:\SourceCode\BioChain-Net\src\pipeline\evaluate.py", line 228, in main
     print(json.dumps(report, ensure_ascii=False, indent=2))
     ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-UnicodeEncodeError: 'gbk' codec can't encode character '\U0001f64f' in position 4913: illegal multibyte sequence
+UnicodeEncodeError: 'gbk' codec can't encode character '\U0001f64f' in position 4910: illegal multibyte sequence
