@@ -1,0 +1,2 @@
+[bridge] tailing data/retrain_geofix_r2.log -> data/training_progress.json (epochs=1, samples=11872, tier=v2_base)
+[bridge] done -> checkpoints\sft_v2_base_geofix_r2.pt arch=49fa6ac5116c elapsed=580.8s

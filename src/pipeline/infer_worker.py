@@ -49,7 +49,7 @@ def main() -> None:
             text = str(req.get("text") or "")
             task = str(req.get("task") or "recipient_extraction")
             think = bool(req.get("think") or False)
-            max_bytes = int(req.get("max_new_bytes") or 256)
+            max_bytes = int(req.get("max_new_bytes") or 512)
             # In-process hot reload when the checkpoint file changes (e.g. retrain),
             # so the dashboard never serves stale weights; no respawn/orphan/GPU race.
             cur_mtime = os.path.getmtime(args.checkpoint)

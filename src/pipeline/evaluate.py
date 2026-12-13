@@ -92,7 +92,7 @@ def evaluate_model_on_jsonl(
         [(r[0], r[1]) for r in rows],
         device=device,
         batch_size=batch_size,
-        max_new_bytes=256,
+        max_new_bytes=512,
     )
     for index, ((raw_text, _, cat, target), pred_out) in enumerate(zip(rows, preds)):
         pred = pred_out["fields"]

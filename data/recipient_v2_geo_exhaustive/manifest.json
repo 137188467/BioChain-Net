@@ -1,0 +1,13 @@
+{
+  "layer": "mandatory_base_geo_exhaustive",
+  "note": "常驻不可丢弃层(CONSTRAINTS.md 五)：任何训练集构建必须包含 train_geo_aug.jsonl 全量",
+  "created": "2026-12-13",
+  "seed": 42,
+  "train_geo_aug": 2884,
+  "replay_from": "data/recipient_v2_omniformat/train.jsonl",
+  "replay_n": 8652,
+  "mix_total": 11536,
+  "probe": "data/eval_geo_probe/geo_probe.jsonl",
+  "probe_n": 549,
+  "leak_check": "blind_test + commercial_open_benchmark + user_hard_cases 精确重叠 = 0"
+}

@@ -62,7 +62,7 @@ def infer_single(
     device: torch.device,
     task_name: str = "recipient_extraction",
     enable_think: bool = False,
-    max_new_bytes: int = 256,
+    max_new_bytes: int = 512,
 ) -> dict[str, Any]:
     """Run 100% pure end-to-end neural extraction without any input or output rule rewrite."""
     tokenizer = _TOKENIZER
@@ -110,7 +110,7 @@ def infer_batch(
     items: list[tuple[str, str]],
     device: torch.device,
     batch_size: int = 32,
-    max_new_bytes: int = 256,
+    max_new_bytes: int = 512,
     use_bf16: bool = True,
 ) -> list[dict[str, Any]]:
     """Pure end-to-end batched neural extraction (sorted by prompt length for minimal padding)."""

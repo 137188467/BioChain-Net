@@ -1,0 +1,53 @@
+== v2_000255 [short_prov_city_abbrev] conf=0.9999
+INPUT: 收件人：码枣，手机号码：13106004749，地址：广西 玉林 北流市民乐镇今陕西北路672号锣湾珠城大厦A栋2801咫鲐吩生物科技有限公司
+  recipient_name: GOLD='码枣' PRED='码枣'
+  phone: GOLD='13106004749' PRED='13106004749'
+  province: GOLD='广西壮族自治区' PRED='广西壮族自治区'
+  city: GOLD='玉林市' PRED='玉林市'
+  district: GOLD='北流市' PRED='民乐镇'  <<< DIFF
+  street: GOLD='民乐镇' PRED='今陕西北路672号锣湾珠城大厦A栋2801咫鲐吩生物科技有限公司'  <<< DIFF
+  detail_address: GOLD='今陕西北路672号锣湾珠城大厦A栋2801咫鲐吩生物科技有限公司' PRED=''  <<< DIFF
+
+== v2_000261 [short_prov_city_abbrev] conf=0.9957
+INPUT: 收件人：浓伛嗨葑，手机号码：15928467333，地址：湖北 荆门 沙洋县沙洋监狱管理局府驻龙川东路1368号手表工业园10幢2单元B1层27铺
+  recipient_name: GOLD='浓伛嗨葑' PRED='浓伛嗨葑'
+  phone: GOLD='15928467333' PRED='15928467333'
+  province: GOLD='湖北省' PRED='湖北省'
+  city: GOLD='荆门市' PRED='荆门市'
+  district: GOLD='沙洋县' PRED='沙洋县'
+  street: GOLD='沙洋监狱管理局' PRED='沙洋监狱管理局府'  <<< DIFF
+  detail_address: GOLD='府驻龙川东路1368号手表工业园10幢2单元B1层27铺' PRED='府驻龙川东路1368号手表工业园10幢2单元B1层27铺'
+
+== v2_000262 [short_prov_city_abbrev] conf=0.996
+INPUT: 收件人：卫痼彝，手机号码：19863055556，地址：山西 运城 河津市赵家庄街道辁裰村工业区5号厂房一楼仓库
+  recipient_name: GOLD='卫痼彝' PRED='卫痼彝'
+  phone: GOLD='19863055556' PRED='19863055556'
+  province: GOLD='山西省' PRED='山西省'
+  city: GOLD='运城市' PRED='运城市'
+  district: GOLD='河津市' PRED='河津庄街道'  <<< DIFF
+  street: GOLD='赵家庄街道' PRED='辁裰村工业区5号厂房一楼仓库'  <<< DIFF
+  detail_address: GOLD='辁裰村工业区5号厂房一楼仓库' PRED=''  <<< DIFF
+
+== v2_000288 [missing_province_with_street] conf=0.9968
+INPUT: 收件人: 饼亭
+手机号码: 15873705073
+所在地区: 长治市长子县碾张乡
+详细地址: 望海南路1624号雅宝东方国际广场66楼
+  recipient_name: GOLD='饼亭' PRED='饼亭'
+  phone: GOLD='15873705073' PRED='15873705073'
+  province: GOLD='山西省' PRED='吉林省'  <<< DIFF
+  city: GOLD='长治市' PRED='长治市'
+  district: GOLD='长子县' PRED='长子县'
+  street: GOLD='碾张乡' PRED='碾张乡'
+  detail_address: GOLD='望海南路1624号雅宝东方国际广场66楼' PRED='望海南路1624号雅宝东方国际广场66楼'
+
+== v2_000487 [typo_fullwidth_trad_messy_chat] conf=0.9966
+INPUT: 老板帮我寄一下西藏自治区那曲市色尼区韶山南路1442号岢雅国际中心C栋407尴初科技有限公司收件人茅怨呢手机号码13160970004今天务必发出谢谢
+  recipient_name: GOLD='茅怨呢' PRED='茅怨呢'
+  phone: GOLD='13160970004' PRED='13160970004'
+  province: GOLD='西藏自治区' PRED='辽宁省'  <<< DIFF
+  city: GOLD='那曲市' PRED='那曲市'
+  district: GOLD='色尼区' PRED='色尼区'
+  street: GOLD='' PRED=''
+  detail_address: GOLD='韶山南路1442号岢雅国际中心C栋407尴初科技有限公司' PRED='韶山南路1442号岢雅国际中心C栋407尴初科技有限公司'
+
