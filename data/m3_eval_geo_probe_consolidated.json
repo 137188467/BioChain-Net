@@ -1,0 +1,42 @@
+{
+  "git_commit": "158be7c",
+  "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e",
+  "ckpt_sha256": "be06185ae5686dc97d143df78fbfe6adb96e75781cf6d393a71c7ead79d22512",
+  "samples": 549,
+  "json_parse_rate": 1.0,
+  "field_accuracy": 0.999,
+  "exact_match": 0.9964,
+  "per_field_accuracy": {
+    "recipient_name": 1.0,
+    "phone": 1.0,
+    "province": 1.0,
+    "city": 1.0,
+    "district": 1.0,
+    "street": 0.9964,
+    "detail_address": 0.9964
+  },
+  "mask_fidelity": 1.0,
+  "masked_field_accuracy": 1.0,
+  "masked_samples": 0,
+  "complex_phone_accuracy": 1.0,
+  "complex_phone_samples": 0,
+  "mean_latency_ms": 69.7,
+  "buckets": {
+    "geo_probe_county_boundary": {
+      "samples": 150,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "geo_probe_province_fidelity": {
+      "samples": 62,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "geo_probe_province_infer": {
+      "samples": 337,
+      "field_accuracy": 0.9983,
+      "exact_match": 0.9941
+    }
+  },
+  "blind_test_sha256": "637eb45616af3498e320f78c8067776b0cda3b877fe52c7800bd0cc6a34a4273"
+}
