@@ -24,3 +24,48 @@ data/pretrain_corpus_v2/*.txt
 data/pretrain_corpus_v2/*.jsonl
 data/recipient_v2_omniformat/train.jsonl
 
+# C++ / CMake / MSVC 编译生成的临时文件与目录
+deploy/cpp/build/
+.vs/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+CTestTestfile.cmake
+CPackConfig.cmake
+CPackSourceConfig.cmake
+CMakeConfigureLog.yaml
+_deps/
+*.dir/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.obj
+*.o
+*.pch
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.a
+*.so
+*.dylib
+*.tlog
+*.lastbuildstate
+*.recipe
+*.idb
+*.res
+
+# 编译生成的动态库与可执行文件
+*.dll
+*.exe
+
+# 日志文件
+*.log
+logs/
+
+# C++ 导出的大体积权重文件（>100MB，超出 GitHub 单文件限制）
+deploy/cpp/exported/*.pt
+deploy/cpp/exported/*.zip
+
+
