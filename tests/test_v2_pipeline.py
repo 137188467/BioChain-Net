@@ -67,6 +67,22 @@ def test_masked_room_suffix_regression_case_registered() -> None:
     assert traditional_case["district"] == "油尖旺區"
     assert traditional_case["detail_address"] == "彌敦道300號"
 
+    hk_trad_case = next(item for item in cases if item["id"] == "user_hard_013")
+    assert hk_trad_case["recipient_name"] == "陳小明"
+    assert hk_trad_case["phone"] == "00000001"
+    assert hk_trad_case["province"] == "香港特別行政區"
+    assert hk_trad_case["city"] == "香港島"
+    assert hk_trad_case["district"] == "中環"
+    assert hk_trad_case["detail_address"] == "皇后大道中000號示例大廈10樓A室"
+
+    hk_gf_case = next(item for item in cases if item["id"] == "user_hard_014")
+    assert hk_gf_case["recipient_name"] == "王美丽"
+    assert hk_gf_case["phone"] == "98765432"
+    assert hk_gf_case["province"] == "香港特别行政区"
+    assert hk_gf_case["city"] == "新界"
+    assert hk_gf_case["district"] == "沙田区"
+    assert hk_gf_case["detail_address"] == "火炭村12号地下 (G/F)"
+
 
 def _reference_step_delta_rule(layer: ChunkwiseDeltaMemory, x: torch.Tensor) -> torch.Tensor:
     """Exact sequential reference implementation of M_t = lam_t M_{t-1} + beta_t (v_t - M_{t-1} k_t) k_t^T."""
