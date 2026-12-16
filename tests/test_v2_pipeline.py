@@ -260,3 +260,33 @@ def test_incremental_cache_exact_equivalence() -> None:
         seq_cached, conf_cached = model.generate_cached(prompts, lengths, min_prompt_len=11, max_new_bytes=16)
     assert torch.equal(seq_ref, seq_cached)
     assert torch.allclose(conf_ref, conf_cached, atol=1e-4)
+
+
+def test_bidirectional_orthography_quality_gate() -> None:
+    from src.data.trad_converter import check_orthography_gate, to_traditional
+
+    trad = to_traditional("香港岛中环皇后大道中100号示例大厦10楼A室", "s2t")
+    assert trad == "香港島中環皇后大道中100號示例大廈10樓A室"
+
+    ok_simp = check_orthography_gate(
+        "王美丽 98765432 新界沙田区火炭村12号地下 (G/F)",
+        {"province": "香港特别行政区", "city": "新界", "district": "沙田区", "detail_address": "火炭村12号地下 (G/F)"},
+    )
+    assert ok_simp == []
+    bad_simp = check_orthography_gate(
+        "王美丽 98765432 新界沙田区火炭村12号地下 (G/F)",
+        {"province": "香港特別行政區", "city": "新界", "district": "沙田區", "detail_address": "火炭村12號地下 (G/F)"},
+    )
+    assert len(bad_simp) > 0
+
+    ok_trad = check_orthography_gate(
+        "收件人：陳小明\n電話：+852 0000 0001\n地址：香港島中環皇后大道中000號示例大廈10樓A室",
+        {"recipient_name": "陳小明", "province": "香港特別行政區", "city": "香港島", "district": "中環", "detail_address": "皇后大道中000號示例大廈10樓A室"},
+    )
+    assert ok_trad == []
+    bad_trad = check_orthography_gate(
+        "收件人：陳小明\n電話：+852 0000 0001\n地址：香港島中環皇后大道中000號示例大廈10樓A室",
+        {"recipient_name": "陳小明", "province": "香港特别行政区", "city": "香港岛", "district": "中环", "detail_address": "皇后大道中000号示例大厦10楼A室"},
+    )
+    assert len(bad_trad) > 0
+

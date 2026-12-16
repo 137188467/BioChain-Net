@@ -29,6 +29,7 @@ from src.data.noise_corruptor import (
     generate_synthetic_phone_and_mask_pairs,
 )
 from src.data.sft_dataset import CANONICAL_FIELDS, canonicalize_target_dict, check_blind_test_leakage, file_sha256
+from src.data.trad_converter import to_traditional
 
 DIRECT_MUNICIPALITIES = {"北京市", "天津市", "上海市", "重庆市", "香港特别行政区", "澳门特别行政区"}
 
@@ -417,9 +418,13 @@ def generate_sft_example(
             f"收货人：{name}联系电话：{raw_phone}详细地址：{full_addr_clean}",
         ])
     elif category == "traditional":
-        raw_text = f"收件人：{name}，电话：{raw_phone}，地址：{full_addr_clean}".translate(_SIMP_TO_TRAD_EXT)
+        raw_text = to_traditional(f"收件人：{name}，电话：{raw_phone}，地址：{full_addr_clean}", "s2t")
     elif category == "trad_simp_mix":
-        raw_text = f"收件人：{name.translate(_SIMP_TO_TRAD_EXT)}，電話{raw_phone}，地址：{prov}{city if prov != city else ''}{dist.translate(_SIMP_TO_TRAD_EXT)}{street}{detail.translate(_SIMP_TO_TRAD_EXT)}，麻烦尽快发货谢谢。"
+        raw_text = (
+            f"收件人：{to_traditional(name, 's2t')}，電話{raw_phone}，"
+            f"地址：{prov}{city if prov != city else ''}{to_traditional(dist, 's2t')}"
+            f"{street}{to_traditional(detail, 's2t')}，麻烦尽快发货谢谢。"
+        )
     elif category == "fullwidth":
         raw_text = f"收货人：{name}，电话：{raw_phone}，收货地址：{full_addr_clean}".translate(_HALF_TO_FULL)
     elif category == "emoji":
@@ -475,7 +480,7 @@ def generate_sft_example(
         ])
         trad_all = rng.random() < 0.3
         if trad_all:
-            raw_text = raw_text.translate(_SIMP_TO_TRAD_EXT)
+            raw_text = to_traditional(raw_text, "s2t")
     elif category == "glued_colloquial":
         raw_text = f"你好请寄个快递去{full_addr_clean}联系人{name}手机号{raw_phone}谢谢老板"
     elif category == "sender_interference":
@@ -529,7 +534,7 @@ def generate_sft_example(
         surname = name[0]
         stars = rng.choice(["*", "**"])
         canon_name = f"{surname}{stars}"
-        raw_name = f"{surname.translate(_SIMP_TO_TRAD_EXT) if rng.random() < 0.35 else surname}{rng.choice(['*', '＊']) * len(stars)}"
+        raw_name = f"{to_traditional(surname, 's2t') if rng.random() < 0.35 else surname}{rng.choice(['*', '＊']) * len(stars)}"
 
         p_head = rng.choice(["138", "139", "186", "150", "700"])
         p_tail = _rand_digits(rng, 4)
@@ -578,7 +583,7 @@ def generate_sft_example(
     else:
         trad_fields = ()
     for field in trad_fields:
-        target_src[field] = target_src[field].translate(_SIMP_TO_TRAD_EXT)
+        target_src[field] = to_traditional(target_src[field], "s2t")
     target = canonicalize_target_dict(target_src)
     row: dict[str, Any] = {
         "raw_text": raw_text,
@@ -803,7 +808,7 @@ def build_pretrain_corpus(
     for clean in val_lines[:30]:
         noisy = corrupt_chinese_text(clean, rng)
         if noisy == clean:
-            noisy = clean.translate(_SIMP_TO_TRAD_EXT)
+            noisy = to_traditional(clean, "s2t")
         denoise_eval.append({"noisy": noisy, "clean": clean, "kind": "text_denoise"})
     for noisy, clean in generate_synthetic_phone_and_mask_pairs(rng, count=30):
         denoise_eval.append({"noisy": noisy, "clean": clean, "kind": "phone_or_mask_denoise"})

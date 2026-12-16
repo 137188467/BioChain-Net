@@ -147,7 +147,7 @@
 
       <div class="flex items-center gap-2.5 shrink-0">
         <div class="inline-flex border border-line rounded bg-canvas p-0.5 text-xs font-mono shrink-0" role="group" aria-label="模型档位切换">
-          <button id="tier-small-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V2-Small · 45M</button>
+          <button id="tier-small-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V2-Small · 45M (主力)</button>
           <button id="tier-base-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V2-Base · 125M</button>
         </div>
         <button id="btn-rescan-top" type="button" class="px-3 py-1.5 rounded bg-brand hover:bg-blue-700 text-white text-xs font-medium whitespace-nowrap shrink-0 transition-colors">
@@ -191,6 +191,49 @@
             当前 AI Studio 云端容器负责源码静态红线审计、架构/显存核算与契约验证；完整 V2.0 纯神经 PyTorch 核心与合规测试已生成在仓库中，拉取至本机 <span class="font-mono text-ink">ASUS TX Air (Radeon 8060S · ROCm)</span> 即可按下方命令逐关推进 M1→M5。
           </div>
           <span class="font-mono text-[11px] text-muted whitespace-nowrap">唯一权威规范: biochain_net.md</span>
+        </div>
+
+        <!-- Tier Weight Comparison Card -->
+        <div class="bg-surface border border-line rounded overflow-hidden">
+          <div class="px-5 py-3 border-b border-line flex items-center justify-between gap-4">
+            <div>
+              <h2 class="font-display font-semibold text-sm text-ink">双档位权重参数与定位对比（当前主力：V2-Small）</h2>
+              <p class="text-xs text-muted mt-0.5">两套权重共享固定 264 UTF-8 字节词表与快慢双权重架构，可按部署算力自由切换</p>
+            </div>
+            <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-50 text-brand border border-blue-200 whitespace-nowrap">Primary: V2-Small (45M)</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-canvas text-muted border-b border-line font-mono">
+                <tr>
+                  <th class="px-4 py-2.5 font-medium">权重档位</th>
+                  <th class="px-4 py-2.5 font-medium">参数量</th>
+                  <th class="px-4 py-2.5 font-medium">层数 (GQA + DeltaMem)</th>
+                  <th class="px-4 py-2.5 font-medium">隐层 / FFN / 头数</th>
+                  <th class="px-4 py-2.5 font-medium">C++ INT8 体积</th>
+                  <th class="px-4 py-2.5 font-medium">定位与典型场景</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-line">
+                <tr class="bg-blue-50/40">
+                  <td class="px-4 py-2.5 font-mono font-semibold text-brand">V2-Small (主力)</td>
+                  <td class="px-4 py-2.5 font-mono tabular">~45M</td>
+                  <td class="px-4 py-2.5 font-mono tabular">12 层 (8 + 4)</td>
+                  <td class="px-4 py-2.5 font-mono tabular">d=512 · FFN=1408 · 8H/2KV</td>
+                  <td class="px-4 py-2.5 font-mono tabular">37.3 MB</td>
+                  <td class="px-4 py-2.5 text-slate-700">生产主力模型；纯 CPU 服务器（如 2 vCPU）延迟 ~1.9s，商业精度与 Base 持平</td>
+                </tr>
+                <tr>
+                  <td class="px-4 py-2.5 font-mono font-semibold text-ink">V2-Base (高容对照)</td>
+                  <td class="px-4 py-2.5 font-mono tabular">~125M</td>
+                  <td class="px-4 py-2.5 font-mono tabular">18 层 (12 + 6)</td>
+                  <td class="px-4 py-2.5 font-mono tabular">d=768 · FFN=2048 · 12H/4KV</td>
+                  <td class="px-4 py-2.5 font-mono tabular">121.1 MB</td>
+                  <td class="px-4 py-2.5 text-slate-700">高容量对照/研究归档；适合 GPU 或多核高配服务器，纯 2 vCPU 延迟 ~4–5s</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <!-- M1-M5 Serial Pipeline Table & Runbook -->
@@ -603,7 +646,7 @@
   <script>
     const state = {
       activeView: 'milestones',
-      tier: 'v2_base',
+      tier: 'v2_small',
       overview: null,
       presets: [],
       evalData: null,
@@ -1272,7 +1315,7 @@
       document.getElementById('eval-filter-status').addEventListener('change', renderEvalTable);
 
       setActiveView('milestones');
-      setTier('v2_base');
+      setTier('v2_small');
 
       const [overviewRes, presetsRes] = await Promise.all([fetch('/api/v2/overview'), fetch('/api/v2/presets')]);
       state.overview = await overviewRes.json();

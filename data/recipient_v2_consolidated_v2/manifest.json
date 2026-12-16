@@ -1,0 +1,25 @@
+{
+  "created": "2026-12-16",
+  "plan": "docs/V2_TRAD_HMT_ALPHANUM_PLAN_2026-12-16.md",
+  "seed": 20261216,
+  "total": 101734,
+  "leaked_removed": 0,
+  "dupes_removed": 2,
+  "sources": {
+    "geo_rows_simp": 5936,
+    "base_mixed_pool": 78000,
+    "mainland_trad_converted": 18000,
+    "geo_trad_mirrors": 2500,
+    "hmt_dual_script": 4500,
+    "mixed_script": 3800,
+    "alphanum_bracket_contrastive": 4500,
+    "spaced_unit_aug": 2500
+  },
+  "audit": {
+    "rows_with_traditional": 32736,
+    "traditional_ratio": 0.3218,
+    "rows_with_slash_floor": 1037
+  },
+  "val": "data/recipient_v2_omniformat/val.jsonl",
+  "blind_test": "data/recipient_v2_preserve_fixed/blind_test.jsonl"
+}

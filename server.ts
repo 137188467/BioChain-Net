@@ -25,7 +25,7 @@ const ROOT = __dirname;
 const DASHBOARD_PATH = path.join(ROOT, "public", "dashboard.html");
 const PROGRESS_PATH = path.join(ROOT, "data", "training_progress.json");
 const LAST_TRAINING_PATH = path.join(ROOT, "data", "last_training.json");
-const ACTIVE_CHECKPOINT_PATH = path.join(ROOT, "checkpoints", "sft_v2_base.pt");
+const ACTIVE_CHECKPOINT_PATH = path.join(ROOT, "checkpoints", "sft_v2_small.pt");
 const ACTIVE_EVAL_MANIFEST_PATH = path.join(ROOT, "data", "v2_active_eval.json");
 
 const PORT = Number(process.env.PORT || 3000);
@@ -67,7 +67,7 @@ function currentV2EvalPayload() {
     : null;
   const binding: Record<string, unknown> = {
     status: "stale",
-    current_checkpoint: "checkpoints/sft_v2_base.pt",
+    current_checkpoint: "checkpoints/sft_v2_small.pt",
     current_checkpoint_sha256: currentHash,
     report_checkpoint_sha256: null,
     reason: "当前权重尚未生成逐样本 V2 评测报告",
@@ -133,6 +133,8 @@ class V2NeuralBridge {
     const byTier: Record<ModelTier, Array<{ config: string; ckpt: string }>> = {
       v2_small: [
         { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/sft_v2_small.pt" },
+        { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/sft_v2_small_commercial_spaced.pt" },
+        { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/sft_v2_small_commercial.pt" },
         { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/multitask_v2_small.pt" },
         { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/consolidated_v2_small.pt" },
       ],
@@ -286,7 +288,7 @@ app.post("/api/v2/infer", async (req, res) => {
     const text = typeof body?.text === "string" ? body.text : "";
     const task = typeof body?.task === "string" ? body.task : "recipient_extraction";
     const think = Boolean(body?.think);
-    const tier: ModelTier = body?.tier === "v2_small" ? "v2_small" : "v2_base";
+    const tier: ModelTier = body?.tier === "v2_base" ? "v2_base" : "v2_small";
     const neuralOut = text.trim() ? await v2Bridge.infer(text, task, think, tier) : null;
     if (!neuralOut) {
       res.status(503).json({ error: "V2.0 pure-neural checkpoint or Python runtime not available" });
@@ -396,7 +398,7 @@ app.post("/api/infer", (req, res) => {
 
 app.listen(PORT, HOST, () => {
   console.log(`BioChain-Net V2.0 研发验证工作台运行中: http://${HOST}:${PORT}`);
-  // Pre-warm default V2-Base and V2-Small inference workers in background to avoid cold-start delay
-  v2Bridge.warmup("v2_base");
+  // Pre-warm primary V2-Small and secondary V2-Base inference workers in background
   v2Bridge.warmup("v2_small");
+  v2Bridge.warmup("v2_base");
 });
