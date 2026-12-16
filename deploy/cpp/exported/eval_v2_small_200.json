@@ -1,0 +1,67 @@
+{
+  "git_commit": "17e5e30",
+  "arch_hash": "5855fa9e9f16e2629dbba3bf9dc10f794439095a2e8f98ef73a127c730d232d3",
+  "ckpt_sha256": "3ed647bf294e3aa78d8ccfe1e3759309f670ea3f98faaea6ded3575f50aaa840",
+  "samples": 200,
+  "json_parse_rate": 0.915,
+  "field_accuracy": 0.4657,
+  "exact_match": 0.0,
+  "per_field_accuracy": {
+    "recipient_name": 0.215,
+    "phone": 0.885,
+    "province": 0.375,
+    "city": 0.77,
+    "district": 0.69,
+    "street": 0.325,
+    "detail_address": 0.0
+  },
+  "mask_fidelity": 1.0,
+  "masked_field_accuracy": 1.0,
+  "masked_samples": 0,
+  "complex_phone_accuracy": 1.0,
+  "complex_phone_samples": 0,
+  "mean_latency_ms": 100.02,
+  "buckets": {
+    "cainiao_station_hive_locker": {
+      "samples": 25,
+      "field_accuracy": 0.68,
+      "exact_match": 0.0
+    },
+    "ecommerce_order_noise_lines": {
+      "samples": 25,
+      "field_accuracy": 0.2914,
+      "exact_match": 0.0
+    },
+    "institution_hospital_school_gov": {
+      "samples": 25,
+      "field_accuracy": 0.5714,
+      "exact_match": 0.0
+    },
+    "rural_town_village_group": {
+      "samples": 25,
+      "field_accuracy": 0.4,
+      "exact_match": 0.0
+    },
+    "split_4line_company_bare_room": {
+      "samples": 25,
+      "field_accuracy": 0.4114,
+      "exact_match": 0.0
+    },
+    "split_form_dup_region_in_detail": {
+      "samples": 25,
+      "field_accuracy": 0.5086,
+      "exact_match": 0.0
+    },
+    "split_form_slash_space_region": {
+      "samples": 25,
+      "field_accuracy": 0.2629,
+      "exact_match": 0.0
+    },
+    "street_shop_storefront": {
+      "samples": 25,
+      "field_accuracy": 0.6,
+      "exact_match": 0.0
+    }
+  },
+  "blind_test_sha256": "509f10918d92c7bc722db2e71528876e3bfa1662c4c17c5c5141cf9d8ad8f9ed"
+}

@@ -1,0 +1,20 @@
+{
+  "tier": "v2_base",
+  "vocab_size": 264,
+  "patch_size": 2,
+  "d_model": 768,
+  "n_layers": 18,
+  "delta_layer_stride": 3,
+  "n_heads": 12,
+  "n_kv_heads": 4,
+  "ffn_hidden_dim": 2048,
+  "delta_chunk_size": 32,
+  "max_byte_len": 1024,
+  "rope_theta": 10000.0,
+  "dropout": 0.0,
+  "plastic_lora_rank": 16,
+  "plastic_lora_alpha": 32.0,
+  "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e",
+  "export_dtype": "int4",
+  "weights_file": "v2_base_int4_weights.pt"
+}

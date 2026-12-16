@@ -1,0 +1,42 @@
+[
+  {
+    "input": "收件人：张三，13800138000，北京市朝阳区建国路88号SOHO现代城A座1201",
+    "output": {
+      "fields": {
+        "recipient_name": "张三",
+        "phone": "13800138000",
+        "province": "北京市",
+        "city": "北京市",
+        "district": "朝阳区",
+        "street": "",
+        "detail_address": "建国路88号SOHO现代城A座1201"
+      },
+      "raw_json": "{\"recipient_name\":\"张三\",\"phone\":\"13800138000\",\"province\":\"北京市\",\"city\":\"北京市\",\"district\":\"朝阳区\",\"street\":\"\",\"detail_address\":\"建国路88号SOHO现代城A座1201\"}",
+      "json_valid": true,
+      "think_trace": "",
+      "thinking_mode": "fast_direct",
+      "confidence": 1.0,
+      "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e"
+    }
+  },
+  {
+    "input": "李四 139-1234-5678 广东省深圳市南山区科技园南区高新南一道9号",
+    "output": {
+      "fields": {
+        "recipient_name": "李四",
+        "phone": "13912345678",
+        "province": "广东省",
+        "city": "深圳市",
+        "district": "南山区",
+        "street": "",
+        "detail_address": "科技园南区高新南一道9号"
+      },
+      "raw_json": "{\"recipient_name\":\"李四\",\"phone\":\"13912345678\",\"province\":\"广东省\",\"city\":\"深圳市\",\"district\":\"南山区\",\"street\":\"\",\"detail_address\":\"科技园南区高新南一道9号\"}",
+      "json_valid": true,
+      "think_trace": "",
+      "thinking_mode": "fast_direct",
+      "confidence": 1.0,
+      "arch_hash": "49fa6ac5116c2e6eb1fbb8df6425fb1890dea7a9465ea47ab37877805bd8915e"
+    }
+  }
+]

@@ -58,6 +58,7 @@ int main(int argc, char** argv) {
     if (args.num_threads > 0) {
         torch::set_num_threads(args.num_threads);
     }
+    torch::set_num_interop_threads(1);
 
     std::cout << "[BioChain-Net C++] Loading config: " << args.config_path << std::endl;
     std::cout << "[BioChain-Net C++] Loading weights: " << args.weights_path << std::endl;
@@ -70,7 +71,11 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    std::string precision_label = model.using_int4
+        ? "int4_avx2_woq"
+        : (model.using_int8 ? "int8_avx2_woq" : model.config.export_dtype);
     std::cout << "[BioChain-Net C++] Model loaded (tier=" << model.config.tier
+              << ", precision=" << precision_label
               << ", arch_hash=" << model.config.arch_hash.substr(0, 12)
               << ", torch_threads=" << torch::get_num_threads() << ")" << std::endl;
 
@@ -105,7 +110,7 @@ int main(int argc, char** argv) {
         set_cors_headers(res);
         json payload = {
             {"status", "ok"},
-            {"backend", "libtorch_cpu"},
+            {"backend", model.using_int4 ? "libtorch_cpu_int4" : (model.using_int8 ? "libtorch_cpu_int8" : "libtorch_cpu")},
             {"tier", model.config.tier},
             {"arch_hash", model.config.arch_hash},
             {"torch_threads", torch::get_num_threads()}
