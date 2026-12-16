@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if(MSVC)
-    add_compile_options(/utf-8 /O2)
+    add_compile_options(/utf-8 /O2 /arch:AVX2)
     add_definitions(-D_WIN32_WINNT=0x0A00) # Windows 10 / Server 2022
 endif()
 
