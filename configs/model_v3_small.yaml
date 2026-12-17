@@ -1,0 +1,29 @@
+# BioChain-Net V3-Small (~45M) UTF-8 边界感知变长 Patch 架构配置
+# 核心特性：汉字 3 字节独立成 Patch + 连续 ASCII 4 字节聚合（不跨汉字边界），零错位 + 纯 CPU 提速
+
+model:
+  tier: v3_small
+  patch_mode: utf8_boundary_4b
+  vocab_size: 264           # 固定 256 UTF-8 字节 + 8 控制符（永不扩容，零 OOV）
+  patch_size: 4             # 定长 4 字节槽位（汉字占前 3 槽，ASCII 最多聚 4 槽）
+  d_model: 512
+  n_layers: 12              # 8 层 GQA 慢权重 + 4 层 Chunkwise DeltaMem 快权重
+  delta_layer_stride: 3     # 层索引 2, 5, 8, 11 为可微快权重记忆层
+  n_heads: 8
+  n_kv_heads: 2             # 分组查询注意力 (GQA)
+  ffn_hidden_dim: 1408      # SwiGLU 隐藏维（64 对齐）
+  delta_chunk_size: 32      # 分块并行 Delta Rule 块大小
+  max_byte_len: 1024        # 支持最长 1024 UTF-8 字节序列
+  rope_theta: 10000.0
+  dropout: 0.0
+  plastic_lora_rank: 16     # 清醒期低秩可塑性旁路秩
+  plastic_lora_alpha: 32.0
+
+training:
+  batch_size: 64
+  grad_accum_steps: 1
+  learning_rate: 3.0e-4
+  weight_decay: 0.1
+  warmup_steps: 500
+  kl_anchor_weight: 0.5
+  regression_max_drop: 0.005

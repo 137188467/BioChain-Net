@@ -15,11 +15,11 @@ using json = nlohmann::json;
 namespace {
 
 struct ServerArgs {
-    std::string config_path = "exported/v2_base_config.json";
-    std::string weights_path = "exported/v2_base_weights.pt";
+    std::string config_path = "exported/v3_small_int8_config.json";
+    std::string weights_path = "exported/v3_small_int8_weights.pt";
     std::string host = "0.0.0.0";
     int port = 3000;
-    int num_threads = 0; // 0 = PyTorch default
+    int num_threads = 1; // Optimal for 1-2 physical core CPU servers
     bool test_only = false;
 };
 

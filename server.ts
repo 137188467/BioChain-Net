@@ -25,7 +25,7 @@ const ROOT = __dirname;
 const DASHBOARD_PATH = path.join(ROOT, "public", "dashboard.html");
 const PROGRESS_PATH = path.join(ROOT, "data", "training_progress.json");
 const LAST_TRAINING_PATH = path.join(ROOT, "data", "last_training.json");
-const ACTIVE_CHECKPOINT_PATH = path.join(ROOT, "checkpoints", "sft_v2_small.pt");
+const ACTIVE_CHECKPOINT_PATH = path.join(ROOT, "checkpoints", "sft_v3_small.pt");
 const ACTIVE_EVAL_MANIFEST_PATH = path.join(ROOT, "data", "v2_active_eval.json");
 
 const PORT = Number(process.env.PORT || 3000);
@@ -67,7 +67,7 @@ function currentV2EvalPayload() {
     : null;
   const binding: Record<string, unknown> = {
     status: "stale",
-    current_checkpoint: "checkpoints/sft_v2_small.pt",
+    current_checkpoint: "checkpoints/sft_v3_small.pt",
     current_checkpoint_sha256: currentHash,
     report_checkpoint_sha256: null,
     reason: "当前权重尚未生成逐样本 V2 评测报告",
@@ -132,6 +132,7 @@ class V2NeuralBridge {
 
     const byTier: Record<ModelTier, Array<{ config: string; ckpt: string }>> = {
       v2_small: [
+        { config: "configs/model_v3_small.yaml", ckpt: "checkpoints/sft_v3_small.pt" },
         { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/sft_v2_small.pt" },
         { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/sft_v2_small_commercial_spaced.pt" },
         { config: "configs/model_v2_small.yaml", ckpt: "checkpoints/sft_v2_small_commercial.pt" },

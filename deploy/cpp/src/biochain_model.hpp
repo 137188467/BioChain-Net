@@ -27,6 +27,7 @@ namespace biochain {
 
 struct BioChainConfig {
     std::string tier = "v2_base";
+    std::string patch_mode = "fixed";
     std::string arch_hash;
     std::string export_dtype = "float32";
     int64_t vocab_size = VOCAB_SIZE;
@@ -50,6 +51,7 @@ struct BioChainConfig {
         ifs >> j;
         BioChainConfig cfg;
         cfg.tier = j.value("tier", "v2_base");
+        cfg.patch_mode = j.value("patch_mode", "fixed");
         cfg.arch_hash = j.value("arch_hash", "");
         cfg.export_dtype = j.value("export_dtype", "float32");
         cfg.vocab_size = j.value("vocab_size", VOCAB_SIZE);
@@ -757,6 +759,9 @@ public:
         const std::string& task_name = "recipient_extraction",
         bool enable_think = false,
         int64_t max_new_bytes = 512) const {
+        if (config.patch_mode == "utf8_boundary_4b") {
+            return infer_single_utf8(raw_text, task_name, enable_think, max_new_bytes);
+        }
         torch::NoGradGuard no_grad;
 
         auto prompt_ids = ByteTokenizer::build_prompt_ids(raw_text, task_name, enable_think);
@@ -871,6 +876,262 @@ public:
             }
 
             auto aligned_1 = last_patch_hidden + pos_emb_slices[pos % p];
+            auto fused_1 = fuse_proj.forward(torch::cat({bh_1, aligned_1}, -1));
+            auto [ref_1, next_dec_state] = refine_conv.forward_with_cache(fused_1, dec_conv_state);
+            dec_conv_state = next_dec_state;
+            last_logits = lm_head.forward(detail::rms_norm(fused_1 + ref_1, out_norm_w)).select(1, 0);
+        }
+
+        double mean_lp = logprob_sum / std::max<int64_t>(1, gen_steps);
+        double confidence = std::clamp(std::exp(mean_lp), 0.0, 1.0);
+        confidence = std::round(confidence * 10000.0) / 10000.0;
+
+        auto [think_text, json_text] = ByteTokenizer::extract_json_payload(generated_ids);
+
+        static const char* kCanonicalKeys[] = {
+            "recipient_name", "phone", "province", "city", "district", "street", "detail_address"
+        };
+        nlohmann::json fields = nlohmann::json::object();
+        for (const char* k : kCanonicalKeys) {
+            fields[k] = "";
+        }
+
+        bool json_valid = false;
+        try {
+            auto candidate = nlohmann::json::parse(json_text);
+            if (candidate.is_object()) {
+                bool all_present = true;
+                for (const char* k : kCanonicalKeys) {
+                    if (candidate.contains(k)) {
+                        fields[k] = candidate[k].is_string() ? candidate[k].get<std::string>() : candidate[k].dump();
+                    } else {
+                        all_present = false;
+                    }
+                }
+                json_valid = all_present;
+            }
+        } catch (...) {
+            json_valid = false;
+        }
+
+        InferResult out;
+        out.fields = std::move(fields);
+        out.raw_json = std::move(json_text);
+        out.json_valid = json_valid;
+        out.think_trace = std::move(think_text);
+        out.thinking_mode = enable_think ? "slow_think" : "fast_direct";
+        out.confidence = confidence;
+        out.arch_hash = config.arch_hash;
+        return out;
+    }
+
+    InferResult infer_single_utf8(
+        const std::string& raw_text,
+        const std::string& task_name = "recipient_extraction",
+        bool enable_think = false,
+        int64_t max_new_bytes = 512) const {
+        torch::NoGradGuard no_grad;
+
+        auto prompt_ids = ByteTokenizer::build_prompt_ids(raw_text, task_name, enable_think);
+        int64_t t0 = static_cast<int64_t>(prompt_ids.size());
+        int64_t d = config.d_model;
+        int64_t p = config.patch_size; // 4
+        int64_t total_cap = t0 + max_new_bytes;
+
+        auto prefix = torch::tensor(prompt_ids, torch::kLong).unsqueeze(0);
+        auto byte_emb = torch::embedding(byte_embedding_w, prefix);
+        auto [conv_out, enc_conv_state] = local_conv.forward_with_cache(byte_emb, torch::Tensor());
+        auto byte_hidden = detail::rms_norm(byte_emb + conv_out, local_norm_w);
+        auto act_dtype = byte_hidden.scalar_type();
+
+        // Compute strictly causal UTF-8 boundary plan on prefix
+        std::vector<int64_t> patch_ids(t0, 0);
+        std::vector<int64_t> offsets(t0, 0);
+        std::vector<int64_t> cidx_vec(t0, 0);
+
+        int64_t cur_pid = -1;
+        int64_t pending_cnt = 0;
+        int pending_kind = 0; // 0=none, 1=ascii, 2=utf8, 3=ctrl/orphan
+        int64_t pending_exp = 0;
+        bool last_closed = true;
+
+        for (int64_t i = 0; i < t0; ++i) {
+            int64_t b = prompt_ids[i];
+            bool continues = false;
+            if (!last_closed) {
+                if (pending_kind == 1 && b < 128 && pending_cnt < p) {
+                    continues = true;
+                } else if (pending_kind == 2 && b >= 128 && b < 192 && pending_cnt < pending_exp) {
+                    continues = true;
+                }
+            }
+            if (!continues) {
+                cur_pid += 1;
+                pending_cnt = 0;
+                if (b >= 256) {
+                    pending_kind = 3; pending_exp = 1;
+                } else if (b < 128) {
+                    pending_kind = 1; pending_exp = p;
+                } else if (b >= 192 && b < 224) {
+                    pending_kind = 2; pending_exp = 2;
+                } else if (b >= 224 && b < 240) {
+                    pending_kind = 2; pending_exp = 3;
+                } else if (b >= 240 && b < 256) {
+                    pending_kind = 2; pending_exp = 4;
+                } else {
+                    pending_kind = 3; pending_exp = 1;
+                }
+            }
+            patch_ids[i] = cur_pid;
+            offsets[i] = pending_cnt;
+            pending_cnt += 1;
+            last_closed = (pending_cnt >= pending_exp);
+            cidx_vec[i] = cur_pid + (last_closed ? 1 : 0);
+        }
+
+        int64_t n_closed = cur_pid + (last_closed ? 1 : 0);
+        int64_t max_patches = total_cap + 2;
+        int64_t head_dim = d / config.n_heads;
+
+        std::vector<torch::Tensor> k_bufs(config.n_layers);
+        std::vector<torch::Tensor> v_bufs(config.n_layers);
+        std::vector<int64_t> kv_lens(config.n_layers, 0);
+        std::vector<torch::Tensor> delta_states(config.n_layers);
+
+        for (int64_t i = 0; i < config.n_layers; ++i) {
+            if (!is_delta[i]) {
+                k_bufs[i] = torch::empty({1, config.n_kv_heads, max_patches, head_dim}, byte_hidden.options());
+                v_bufs[i] = torch::empty({1, config.n_kv_heads, max_patches, head_dim}, byte_hidden.options());
+            }
+        }
+
+        torch::Tensor patch_hidden;
+        torch::Tensor last_patch_hidden;
+        if (n_closed > 0) {
+            auto slots = torch::zeros({1, n_closed, p, d}, byte_hidden.options());
+            for (int64_t i = 0; i < t0; ++i) {
+                if (patch_ids[i] < n_closed) {
+                    slots[0][patch_ids[i]][offsets[i]].copy_(byte_hidden[0][i]);
+                }
+            }
+            auto grouped = slots.view({1, n_closed, p * d});
+            auto h = detail::rms_norm(patch_proj.forward(grouped), patch_norm_w);
+            for (int64_t i = 0; i < config.n_layers; ++i) {
+                if (is_delta[i]) {
+                    h = delta_blocks[i].forward_with_cache(h, delta_states[i]);
+                } else {
+                    h = slow_blocks[i].forward_with_cache(h, k_bufs[i], v_bufs[i], kv_lens[i], cos_table, sin_table);
+                }
+            }
+            patch_hidden = detail::rms_norm(h, backbone_norm_w);
+            last_patch_hidden = patch_hidden.slice(1, patch_hidden.size(1) - 1, patch_hidden.size(1));
+        } else {
+            patch_hidden = torch::empty({1, 0, d}, byte_hidden.options());
+            last_patch_hidden = bos_patch.to(act_dtype);
+        }
+
+        std::vector<torch::Tensor> pending_list;
+        if (!last_closed) {
+            for (int64_t i = t0 - pending_cnt; i < t0; ++i) {
+                pending_list.push_back(byte_hidden.slice(1, i, i + 1));
+            }
+        } else {
+            pending_kind = 0;
+            pending_exp = 0;
+        }
+
+        auto bos = bos_patch.to(act_dtype);
+        auto shifted = torch::cat({bos, patch_hidden}, 1);
+        auto cidx_t = torch::tensor(cidx_vec, torch::kLong);
+        auto off_t = torch::tensor(offsets, torch::kLong);
+        auto aligned = shifted.index_select(1, cidx_t) + torch::embedding(pos_in_patch_w, off_t).unsqueeze(0);
+        auto fused = fuse_proj.forward(torch::cat({byte_hidden, aligned}, -1));
+        auto [ref_out, dec_conv_state] = refine_conv.forward_with_cache(fused, torch::Tensor());
+        auto last_logits = lm_head.forward(detail::rms_norm(fused + ref_out, out_norm_w)).select(1, t0 - 1);
+
+        std::vector<torch::Tensor> pos_emb_slices;
+        for (int64_t i = 0; i < p; ++i) {
+            pos_emb_slices.push_back(pos_in_patch_w.select(0, i).to(act_dtype).view({1, 1, d}));
+        }
+        auto zero_slot = torch::zeros({1, 1, d}, byte_hidden.options());
+
+        auto flush_pending = [&]() {
+            while (static_cast<int64_t>(pending_list.size()) < p) {
+                pending_list.push_back(zero_slot);
+            }
+            auto grouped_1 = torch::cat(pending_list, 1).reshape({1, 1, p * d});
+            pending_list.clear();
+            pending_kind = 0;
+            pending_exp = 0;
+            auto h = detail::rms_norm(patch_proj.forward(grouped_1), patch_norm_w);
+            for (int64_t i = 0; i < config.n_layers; ++i) {
+                if (is_delta[i]) {
+                    h = delta_blocks[i].forward_with_cache(h, delta_states[i]);
+                } else {
+                    h = slow_blocks[i].forward_with_cache(h, k_bufs[i], v_bufs[i], kv_lens[i], cos_table, sin_table);
+                }
+            }
+            last_patch_hidden = detail::rms_norm(h, backbone_norm_w);
+        };
+
+        std::vector<int64_t> generated_ids;
+        generated_ids.reserve(max_new_bytes + 1);
+        generated_ids.push_back(prompt_ids.back());
+
+        double logprob_sum = 0.0;
+        int64_t gen_steps = 0;
+        auto tok_in = torch::empty({1, 1}, torch::kLong);
+
+        for (int64_t pos = t0; pos < total_cap; ++pos) {
+            auto log_probs = torch::log_softmax(last_logits.to(torch::kFloat32), -1);
+            int64_t next_tok = log_probs.argmax(-1).item<int64_t>();
+            double tok_lp = log_probs[0][next_tok].item<double>();
+
+            logprob_sum += tok_lp;
+            gen_steps += 1;
+            generated_ids.push_back(next_tok);
+
+            if (next_tok == EOS_ID || pos == total_cap - 1) {
+                break;
+            }
+
+            tok_in[0][0] = next_tok;
+            auto emb_1 = torch::embedding(byte_embedding_w, tok_in);
+            auto [conv_1, next_enc_state] = local_conv.forward_with_cache(emb_1, enc_conv_state);
+            enc_conv_state = next_enc_state;
+            auto bh_1 = detail::rms_norm(emb_1 + conv_1, local_norm_w);
+
+            if (!pending_list.empty()) {
+                bool continues = (pending_kind == 1 && next_tok < 128 && static_cast<int64_t>(pending_list.size()) < p)
+                              || (pending_kind == 2 && next_tok >= 128 && next_tok < 192 && static_cast<int64_t>(pending_list.size()) < pending_exp);
+                if (!continues) {
+                    flush_pending();
+                }
+            }
+
+            pending_list.push_back(bh_1);
+            int64_t cur_offset = static_cast<int64_t>(pending_list.size()) - 1;
+            if (pending_list.size() == 1) {
+                if (next_tok >= 256) {
+                    pending_kind = 3; pending_exp = 1;
+                } else if (next_tok < 128) {
+                    pending_kind = 1; pending_exp = p;
+                } else if (next_tok >= 192 && next_tok < 224) {
+                    pending_kind = 2; pending_exp = 2;
+                } else if (next_tok >= 224 && next_tok < 240) {
+                    pending_kind = 2; pending_exp = 3;
+                } else if (next_tok >= 240 && next_tok < 256) {
+                    pending_kind = 2; pending_exp = 4;
+                } else {
+                    pending_kind = 3; pending_exp = 1;
+                }
+            }
+
+            if (static_cast<int64_t>(pending_list.size()) >= pending_exp) {
+                flush_pending();
+            }
+
+            auto aligned_1 = last_patch_hidden + pos_emb_slices[cur_offset];
             auto fused_1 = fuse_proj.forward(torch::cat({bh_1, aligned_1}, -1));
             auto [ref_1, next_dec_state] = refine_conv.forward_with_cache(fused_1, dec_conv_state);
             dec_conv_state = next_dec_state;

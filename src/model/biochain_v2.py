@@ -23,11 +23,13 @@ from src.model.byte_tokenizer import EOS_ID, PAD_ID, VOCAB_SIZE
 from src.model.delta_memory import DeltaMemoryBlock
 from src.model.patch_codec import LocalByteDecoder, LocalPatchEncoder
 from src.model.plastic_adapter import PlasticLoRALinear
+from src.model.utf8_patcher import compute_utf8_boundary_plan
 
 
 @dataclass(frozen=True)
 class BioChainV2Config:
     tier: str = "v2_small"
+    patch_mode: str = "fixed"
     vocab_size: int = VOCAB_SIZE
     patch_size: int = 2
     d_model: int = 512
@@ -75,6 +77,8 @@ class BioChainV2Config:
             "max_byte_len": self.max_byte_len,
             "plastic_lora_rank": self.plastic_lora_rank,
         }
+        if self.patch_mode != "fixed":
+            canonical_spec["patch_mode"] = self.patch_mode
         encoded = json.dumps(canonical_spec, sort_keys=True, separators=(",", ":")).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
@@ -145,6 +149,17 @@ class BioChainV2Model(nn.Module):
 
     def forward(self, input_ids: torch.Tensor) -> torch.Tensor:
         """Forward pass from raw UTF-8 byte IDs [B, T] to next-byte logits [B, T, 264]."""
+        if self.config.patch_mode == "utf8_boundary_4b":
+            patches, byte_hidden, cidx, offset_in_patch = self.patch_encoder.forward_boundary(input_ids)
+            h = patches
+            for block in self.blocks:
+                if self.gradient_checkpointing and self.training:
+                    h = checkpoint(block, h, use_reentrant=False)
+                else:
+                    h = block(h)
+            h = self.backbone_norm(h)
+            return self.byte_decoder.forward_boundary(h, byte_hidden, cidx, offset_in_patch)
+
         patches, byte_hidden = self.patch_encoder(input_ids)
         h = patches
         for block in self.blocks:
@@ -319,6 +334,15 @@ class BioChainV2Model(nn.Module):
         sync_every: int = 1,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Exact O(T) incremental cached greedy decoding (Static KV-Cache + DeltaMem M_t + Conv1d buffer)."""
+        if self.config.patch_mode == "utf8_boundary_4b":
+            if prompt_tensor.shape[0] == 1:
+                return self._generate_cached_utf8_single(
+                    prompt_tensor, prompt_lengths, min_prompt_len, max_new_bytes
+                )
+            return self.generate_ragged_batch(
+                prompt_tensor, prompt_lengths, min_prompt_len, max_new_bytes
+            )
+
         self.eval()
         bsz, max_prompt_len = prompt_tensor.shape
         device = prompt_tensor.device
@@ -440,6 +464,172 @@ class BioChainV2Model(nn.Module):
                 last_patch_hidden = self.backbone_norm(h)
 
             aligned_1 = last_patch_hidden + pos_emb_slices[pos % p]
+            fused_1 = self.byte_decoder.fuse_proj(torch.cat([bh_1, aligned_1], dim=-1))
+            ref_1, dec_conv_state = self.byte_decoder.refine_conv.forward_with_cache(fused_1, dec_conv_state)
+            last_logits = self.byte_decoder.lm_head(self.byte_decoder.out_norm(fused_1 + ref_1))[:, 0, :]
+
+        mean_lp = logprob_sum / gen_steps.clamp(min=1.0)
+        confidence = torch.exp(mean_lp).clamp(min=0.0, max=1.0)
+        return seq, confidence
+
+    @torch.inference_mode()
+    def _generate_cached_utf8_single(
+        self,
+        prompt_tensor: torch.Tensor,
+        prompt_lengths: torch.Tensor,
+        min_prompt_len: int,
+        max_new_bytes: int = 256,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Exact O(T) streaming UTF-8 boundary-aware incremental decoding for batch_size=1."""
+        self.eval()
+        device = prompt_tensor.device
+        d = self.config.d_model
+        p = self.config.patch_size
+        max_prompt_len = prompt_tensor.shape[1]
+        total_cap = max_prompt_len + max_new_bytes
+        seq = torch.full((1, total_cap), PAD_ID, dtype=torch.long, device=device)
+        seq[:, :max_prompt_len] = prompt_tensor
+
+        t0 = max(1, min_prompt_len)
+        prefix = seq[:, :t0]
+
+        byte_emb = self.patch_encoder.byte_embedding(prefix)
+        conv_out, enc_conv_state = self.patch_encoder.local_conv.forward_with_cache(byte_emb, None)
+        byte_hidden = self.patch_encoder.local_norm(byte_emb + conv_out)
+        act_dtype = byte_hidden.dtype
+
+        patch_id, offset_in_patch, closes_at_t, _ = compute_utf8_boundary_plan(prefix, max_ascii_patch=p)
+        last_pid = int(patch_id[0, -1])
+        last_closed = bool(int(closes_at_t[0, -1]))
+        n_closed = last_pid + (1 if last_closed else 0)
+
+        max_patches = total_cap + 2
+        head_dim = d // self.config.n_heads
+        block_caches: list[Any] = []
+        for block in self.blocks:
+            if isinstance(block, SlowTransformerBlock):
+                k_buf = torch.empty((1, self.config.n_kv_heads, max_patches, head_dim), device=device, dtype=act_dtype)
+                v_buf = torch.empty((1, self.config.n_kv_heads, max_patches, head_dim), device=device, dtype=act_dtype)
+                block_caches.append((k_buf, v_buf, 0))
+            else:
+                block_caches.append(None)
+
+        if n_closed > 0:
+            closed_mask = patch_id[0] < n_closed
+            closed_pos = torch.nonzero(closed_mask, as_tuple=False).squeeze(-1)
+            slots = byte_hidden.new_zeros((1, n_closed, p, d))
+            flat_idx = (patch_id[0, closed_pos] * p + offset_in_patch[0, closed_pos]).view(1, -1, 1).expand(1, -1, d)
+            slots.view(1, n_closed * p, d).scatter_(1, flat_idx, byte_hidden.index_select(1, closed_pos))
+            h = self.patch_encoder.patch_norm(self.patch_encoder.patch_proj(slots.view(1, n_closed, p * d)))
+            for bi, block in enumerate(self.blocks):
+                h, block_caches[bi] = block.forward_with_cache(h, block_caches[bi])
+            patch_hidden = self.backbone_norm(h)
+            last_patch_hidden = patch_hidden[:, -1:, :]
+        else:
+            patch_hidden = byte_hidden.new_empty((1, 0, d))
+            last_patch_hidden = self.byte_decoder.bos_patch.expand(1, 1, d).to(act_dtype)
+
+        pending_list: list[torch.Tensor] = []
+        pending_kind = ""
+        pending_expected = 0
+        if not last_closed:
+            pending_len = int(offset_in_patch[0, -1]) + 1
+            start_idx = t0 - pending_len
+            for j in range(start_idx, t0):
+                pending_list.append(byte_hidden[:, j : j + 1, :])
+            lead_b = int(prefix[0, start_idx])
+            if lead_b < 128:
+                pending_kind, pending_expected = "ascii", p
+            elif 192 <= lead_b < 224:
+                pending_kind, pending_expected = "utf8", 2
+            elif 224 <= lead_b < 240:
+                pending_kind, pending_expected = "utf8", 3
+            elif 240 <= lead_b < 256:
+                pending_kind, pending_expected = "utf8", 4
+            else:
+                pending_kind, pending_expected = "ctrl", 1
+
+        bos = self.byte_decoder.bos_patch.expand(1, 1, d).to(act_dtype)
+        shifted = torch.cat([bos, patch_hidden], dim=1)
+        cidx = patch_id[0] + closes_at_t[0].long()
+        aligned = shifted.index_select(1, cidx) + self.byte_decoder.pos_in_patch(offset_in_patch[0]).unsqueeze(0)
+        fused = self.byte_decoder.fuse_proj(torch.cat([byte_hidden, aligned], dim=-1))
+        ref_out, dec_conv_state = self.byte_decoder.refine_conv.forward_with_cache(fused, None)
+        last_logits = self.byte_decoder.lm_head(self.byte_decoder.out_norm(fused + ref_out))[:, -1, :]
+
+        pos_emb_slices = [self.byte_decoder.pos_in_patch.weight[i].to(act_dtype).view(1, 1, d) for i in range(p)]
+        zero_slot = byte_hidden.new_zeros((1, 1, d))
+
+        def _flush_pending() -> None:
+            nonlocal last_patch_hidden, pending_kind, pending_expected
+            while len(pending_list) < p:
+                pending_list.append(zero_slot)
+            grouped_1 = torch.cat(pending_list, dim=1).reshape(1, 1, p * d)
+            pending_list.clear()
+            pending_kind = ""
+            pending_expected = 0
+            h_1 = self.patch_encoder.patch_norm(self.patch_encoder.patch_proj(grouped_1))
+            for bi, block in enumerate(self.blocks):
+                h_1, block_caches[bi] = block.forward_with_cache(h_1, block_caches[bi])
+            last_patch_hidden = self.backbone_norm(h_1)
+
+        prompt_len_val = int(prompt_lengths[0])
+        logprob_sum = torch.zeros(1, dtype=torch.float32, device=device)
+        gen_steps = torch.zeros(1, dtype=torch.float32, device=device)
+
+        for pos in range(t0, total_cap):
+            log_probs = F.log_softmax(last_logits.float(), dim=-1)
+            next_tok = torch.argmax(log_probs, dim=-1)
+            tok_lp = log_probs.gather(-1, next_tok.unsqueeze(-1)).squeeze(-1)
+
+            in_gen = pos >= prompt_len_val
+            if in_gen:
+                logprob_sum = logprob_sum + tok_lp
+                gen_steps = gen_steps + 1.0
+                seq[:, pos] = next_tok
+                if int(next_tok[0]) == EOS_ID or pos == total_cap - 1:
+                    seq = seq[:, : pos + 1]
+                    break
+                b_val = int(next_tok[0])
+            else:
+                if pos == total_cap - 1:
+                    seq = seq[:, : pos + 1]
+                    break
+                b_val = int(seq[0, pos])
+
+            tok_in = seq[:, pos : pos + 1]
+            emb_1 = self.patch_encoder.byte_embedding(tok_in)
+            conv_1, enc_conv_state = self.patch_encoder.local_conv.forward_with_cache(emb_1, enc_conv_state)
+            bh_1 = self.patch_encoder.local_norm(emb_1 + conv_1)
+
+            if pending_list:
+                continues = (
+                    (pending_kind == "ascii" and b_val < 128 and len(pending_list) < p)
+                    or (pending_kind == "utf8" and 128 <= b_val < 192 and len(pending_list) < pending_expected)
+                )
+                if not continues:
+                    _flush_pending()
+
+            pending_list.append(bh_1)
+            cur_offset = len(pending_list) - 1
+            if len(pending_list) == 1:
+                if b_val >= 256:
+                    pending_kind, pending_expected = "ctrl", 1
+                elif b_val < 128:
+                    pending_kind, pending_expected = "ascii", p
+                elif 192 <= b_val < 224:
+                    pending_kind, pending_expected = "utf8", 2
+                elif 224 <= b_val < 240:
+                    pending_kind, pending_expected = "utf8", 3
+                elif 240 <= b_val < 256:
+                    pending_kind, pending_expected = "utf8", 4
+                else:
+                    pending_kind, pending_expected = "orphan", 1
+
+            if len(pending_list) >= pending_expected:
+                _flush_pending()
+
+            aligned_1 = last_patch_hidden + pos_emb_slices[cur_offset]
             fused_1 = self.byte_decoder.fuse_proj(torch.cat([bh_1, aligned_1], dim=-1))
             ref_1, dec_conv_state = self.byte_decoder.refine_conv.forward_with_cache(fused_1, dec_conv_state)
             last_logits = self.byte_decoder.lm_head(self.byte_decoder.out_norm(fused_1 + ref_1))[:, 0, :]

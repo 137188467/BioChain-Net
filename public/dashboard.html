@@ -147,7 +147,7 @@
 
       <div class="flex items-center gap-2.5 shrink-0">
         <div class="inline-flex border border-line rounded bg-canvas p-0.5 text-xs font-mono shrink-0" role="group" aria-label="模型档位切换">
-          <button id="tier-small-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V2-Small · 45M (主力)</button>
+          <button id="tier-small-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V3-Small · 45M (主力)</button>
           <button id="tier-base-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V2-Base · 125M</button>
         </div>
         <button id="btn-rescan-top" type="button" class="px-3 py-1.5 rounded bg-brand hover:bg-blue-700 text-white text-xs font-medium whitespace-nowrap shrink-0 transition-colors">
@@ -197,10 +197,10 @@
         <div class="bg-surface border border-line rounded overflow-hidden">
           <div class="px-5 py-3 border-b border-line flex items-center justify-between gap-4">
             <div>
-              <h2 class="font-display font-semibold text-sm text-ink">双档位权重参数与定位对比（当前主力：V2-Small）</h2>
-              <p class="text-xs text-muted mt-0.5">两套权重共享固定 264 UTF-8 字节词表与快慢双权重架构，可按部署算力自由切换</p>
+              <h2 class="font-display font-semibold text-sm text-ink">双档位权重参数与定位对比（当前主力：V3-Small）</h2>
+              <p class="text-xs text-muted mt-0.5">两套权重共享固定 264 UTF-8 字节词表与快慢双权重架构；V3-Small 升级为 UTF-8 边界感知变长 Patch</p>
             </div>
-            <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-50 text-brand border border-blue-200 whitespace-nowrap">Primary: V2-Small (45M)</span>
+            <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-50 text-brand border border-blue-200 whitespace-nowrap">Primary: V3-Small (45M)</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left">
@@ -216,12 +216,12 @@
               </thead>
               <tbody class="divide-y divide-line">
                 <tr class="bg-blue-50/40">
-                  <td class="px-4 py-2.5 font-mono font-semibold text-brand">V2-Small (主力)</td>
+                  <td class="px-4 py-2.5 font-mono font-semibold text-brand">V3-Small (主力 · 边界对齐)</td>
                   <td class="px-4 py-2.5 font-mono tabular">~45M</td>
                   <td class="px-4 py-2.5 font-mono tabular">12 层 (8 + 4)</td>
-                  <td class="px-4 py-2.5 font-mono tabular">d=512 · FFN=1408 · 8H/2KV</td>
-                  <td class="px-4 py-2.5 font-mono tabular">37.3 MB</td>
-                  <td class="px-4 py-2.5 text-slate-700">生产主力模型；纯 CPU 服务器（如 2 vCPU）延迟 ~1.9s，商业精度与 Base 持平</td>
+                  <td class="px-4 py-2.5 font-mono tabular">d=512 · FFN=1408 · 汉字3B+ASCII 4B</td>
+                  <td class="px-4 py-2.5 font-mono tabular">37.8 MB</td>
+                  <td class="px-4 py-2.5 text-slate-700">生产主力模型；彻底隔离汉字与 ASCII 零错位，全枚举港澳台+防数字幻觉</td>
                 </tr>
                 <tr>
                   <td class="px-4 py-2.5 font-mono font-semibold text-ink">V2-Base (高容对照)</td>

@@ -1,1 +1,1 @@
-{"tier":"v2_small","samples_processed":10000,"epochs":2,"train_steps":314,"loss_final":0.0006,"val_loss_final":0.0009,"vram_mb_peak":13952.1,"elapsed_ms":202700,"ms_per_step":645.541,"checkpoint":"checkpoints\\sft_v2_small_glued_v2.pt","arch_hash":"5855fa9e9f16","updated_at":1797432955.017}
+{"tier":"v3_small","samples_processed":106638,"epochs":3,"train_steps":5001,"loss_final":0.0008,"val_loss_final":0.0009,"vram_mb_peak":15918,"elapsed_ms":2571600,"ms_per_step":514.217,"checkpoint":"checkpoints\\sft_v3_small.pt","arch_hash":"8180d9b15123","updated_at":1797441572.866}

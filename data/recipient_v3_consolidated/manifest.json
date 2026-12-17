@@ -1,0 +1,18 @@
+{
+  "created": "2026-12-17",
+  "plan": "docs/V3_CHAR_BOUNDARY_PATCH_PLAN_2026-12-16.md",
+  "seed": 20261217,
+  "total": 106638,
+  "leaked_removed": 0,
+  "dupes_removed": 61,
+  "sources": {
+    "kept_v2_consolidated": 90000,
+    "v3_full_hmt": 5499,
+    "v3_prov_direct_county": 1200,
+    "v3_high_entropy_suffix_copy": 4000,
+    "v3_glued_nosep": 3500,
+    "v3_spaced_unit": 2500
+  },
+  "val": "data/recipient_v2_omniformat/val.jsonl",
+  "blind_test": "data/recipient_v2_preserve_fixed/blind_test.jsonl"
+}

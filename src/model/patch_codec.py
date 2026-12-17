@@ -11,6 +11,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+from src.model.utf8_patcher import compute_utf8_boundary_plan
+
 
 class CausalByteConv1d(nn.Module):
     """Strictly causal 1D convolution over byte sequences [B, T, D]."""
@@ -96,6 +98,28 @@ class LocalPatchEncoder(nn.Module):
         patches = self.patch_norm(self.patch_proj(grouped))
         return patches, byte_hidden
 
+    def forward_boundary(
+        self,
+        token_ids: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """UTF-8 boundary-aware patching: returns (patches [B, N_p, D], byte_hidden [B, T, D], cidx [B, T], offset [B, T])."""
+        bsz, seq_len = token_ids.shape
+        byte_emb = self.byte_embedding(token_ids)
+        byte_hidden = self.local_norm(byte_emb + self.local_conv(byte_emb))
+
+        patch_id, offset_in_patch, closes_at_t, _ = compute_utf8_boundary_plan(
+            token_ids, max_ascii_patch=self.patch_size
+        )
+        n_patches = int(patch_id[:, -1].amax()) + 1 if seq_len > 0 else 0
+        slots = byte_hidden.new_zeros((bsz, n_patches, self.patch_size, self.d_model))
+        if seq_len > 0:
+            flat_idx = (patch_id * self.patch_size + offset_in_patch).unsqueeze(-1).expand(-1, -1, self.d_model)
+            slots.view(bsz, n_patches * self.patch_size, self.d_model).scatter_(1, flat_idx, byte_hidden)
+        grouped = slots.view(bsz, n_patches, self.patch_size * self.d_model)
+        patches = self.patch_norm(self.patch_proj(grouped))
+        cidx = patch_id + closes_at_t.long()
+        return patches, byte_hidden, cidx, offset_in_patch
+
 
 class LocalByteDecoder(nn.Module):
     """Fuses strictly completed backbone patch summaries with causal byte features."""
@@ -140,6 +164,23 @@ class LocalByteDecoder(nn.Module):
         in_patch_offset = byte_positions % p
         aligned_patch = aligned_patch + self.pos_in_patch(in_patch_offset).unsqueeze(0)
 
+        fused = self.fuse_proj(torch.cat([byte_hidden, aligned_patch], dim=-1))
+        refined = self.out_norm(fused + self.refine_conv(fused))
+        return self.lm_head(refined)
+
+    def forward_boundary(
+        self,
+        patch_hidden: torch.Tensor,
+        byte_hidden: torch.Tensor,
+        cidx: torch.Tensor,
+        offset_in_patch: torch.Tensor,
+    ) -> torch.Tensor:
+        """Strictly causal boundary-aware byte decoding using per-sample closed patch indices."""
+        bsz = byte_hidden.shape[0]
+        bos = self.bos_patch.expand(bsz, 1, self.d_model).to(patch_hidden.dtype)
+        shifted_patches = torch.cat([bos, patch_hidden], dim=1)
+        aligned_patch = shifted_patches.gather(1, cidx.unsqueeze(-1).expand(-1, -1, self.d_model))
+        aligned_patch = aligned_patch + self.pos_in_patch(offset_in_patch)
         fused = self.fuse_proj(torch.cat([byte_hidden, aligned_patch], dim=-1))
         refined = self.out_norm(fused + self.refine_conv(fused))
         return self.lm_head(refined)
