@@ -1,0 +1,72 @@
+{
+  "created": "2026-12-17",
+  "total": 121072,
+  "replay_ratio": 0.906,
+  "geo_exhaustive_rows": 3052,
+  "hk_cleaned_legacy_rows": 10435,
+  "non_hk_replay_rows": 96203,
+  "hk_new_aug_rows": 14100,
+  "leaked_removed": 0,
+  "top_categories": [
+    [
+      "omniformat_split_form",
+      9367
+    ],
+    [
+      "omniformat_unlabeled_free",
+      6573
+    ],
+    [
+      "omniformat_single_labeled",
+      5773
+    ],
+    [
+      "v3_full_hmt",
+      5499
+    ],
+    [
+      "omniformat_order_noise",
+      4767
+    ],
+    [
+      "spaced_unit_aug",
+      4638
+    ],
+    [
+      "hk_v3_alphanum_mall",
+      4000
+    ],
+    [
+      "v3_high_entropy_suffix_copy",
+      4000
+    ],
+    [
+      "omniformat_colloquial_chat",
+      3529
+    ],
+    [
+      "glued_nosep_aug",
+      3499
+    ],
+    [
+      "omniformat_split_form_trad",
+      3240
+    ],
+    [
+      "geo_province_infer",
+      3016
+    ],
+    [
+      "omniformat_sender_interference",
+      2696
+    ],
+    [
+      "omniformat_negation_override",
+      2689
+    ],
+    [
+      "hk_v3_no_prefix_subarea",
+      2500
+    ]
+  ]
+}

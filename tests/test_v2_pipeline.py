@@ -72,8 +72,13 @@ def test_masked_room_suffix_regression_case_registered() -> None:
     assert hk_trad_case["phone"] == "00000001"
     assert hk_trad_case["province"] == "香港特別行政區"
     assert hk_trad_case["city"] == "香港島"
-    assert hk_trad_case["district"] == "中環"
-    assert hk_trad_case["detail_address"] == "皇后大道中000號示例大廈10樓A室"
+    assert hk_trad_case["district"] == "中西區"
+    assert hk_trad_case["detail_address"] == "中環皇后大道中000號示例大廈10樓A室"
+
+    hk_probe_path = Path("data/eval_edge_cases/hk_real_probe.jsonl")
+    assert hk_probe_path.exists()
+    hk_probes = [json.loads(line) for line in hk_probe_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert len(hk_probes) == 16
 
     hk_gf_case = next(item for item in cases if item["id"] == "user_hard_014")
     assert hk_gf_case["recipient_name"] == "王美丽"
@@ -281,12 +286,12 @@ def test_bidirectional_orthography_quality_gate() -> None:
 
     ok_trad = check_orthography_gate(
         "收件人：陳小明\n電話：+852 0000 0001\n地址：香港島中環皇后大道中000號示例大廈10樓A室",
-        {"recipient_name": "陳小明", "province": "香港特別行政區", "city": "香港島", "district": "中環", "detail_address": "皇后大道中000號示例大廈10樓A室"},
+        {"recipient_name": "陳小明", "province": "香港特別行政區", "city": "香港島", "district": "中西區", "detail_address": "中環皇后大道中000號示例大廈10樓A室"},
     )
     assert ok_trad == []
     bad_trad = check_orthography_gate(
         "收件人：陳小明\n電話：+852 0000 0001\n地址：香港島中環皇后大道中000號示例大廈10樓A室",
-        {"recipient_name": "陳小明", "province": "香港特别行政区", "city": "香港岛", "district": "中环", "detail_address": "皇后大道中000号示例大厦10楼A室"},
+        {"recipient_name": "陳小明", "province": "香港特别行政区", "city": "香港岛", "district": "中西区", "detail_address": "中环皇后大道中000号示例大厦10楼A室"},
     )
     assert len(bad_trad) > 0
 
