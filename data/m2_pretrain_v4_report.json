@@ -1,0 +1,186 @@
+{
+  "milestone": "M2",
+  "tier": "v4_small",
+  "arch_hash": "86c3ca85aaab0d24eb254a47f01ff771c9dc8c497b4bed05fda542ae38043701",
+  "backend": "rocm",
+  "steps": 1200,
+  "elapsed_sec": 1254.1,
+  "peak_vram_mb": 2041.5,
+  "initial_val_bpb": 13.7141,
+  "final_val_bpb": 4.956,
+  "bpb_converged": true,
+  "zero_shot_denoise": {
+    "evaluated": 36,
+    "exact_match_rate": 0.0278,
+    "char_accuracy": 0.2031,
+    "samples": [
+      {
+        "noisy": "🙏４．练习编程，例如通过写小程序、练习算法题、参加编程挑战等方式。☎️",
+        "clean": "4.练习编程，例如通过写小程序、练习算法题、参加编程挑战等方式。",
+        "pred": "3. 学习计算机，如自动驾驶技术、自动驾驶技术等。"
+      },
+      {
+        "noisy": "但神力女超人被聯合國任命为荣誉大使只做到2016年12月16日，结束这位漫画人物为期不到两个月的短命任期。",
+        "clean": "但神力女超人被联合国任命为荣誉大使只做到2016年12月16日，结束这位漫画人物为期不到两个月的短命任期。",
+        "pred": "而在2011年1月1日，在大多数人的生活中，有一个人在2011年1月1日的一个月后，他们的名字是「大象」。"
+      },
+      {
+        "noisy": "🙏地点：上海　\"上海今天晴朗，气温２５摄氏度。\"📱",
+        "clean": "地点：上海 \"上海今天晴朗，气温25摄氏度。\"",
+        "pred": "地点：上海 \"今天天气很好，天气温度为200米。"
+      },
+      {
+        "noisy": "☎️2009年7月1日，2016次列车不再经过三棵树铁路及停靠哈尔滨東站，改为全程行走于拉滨铁路和吉舒铁路。🙏",
+        "clean": "2009年7月1日，2016次列车不再经过三棵树铁路及停靠哈尔滨东站，改为全程行走于拉滨铁路和吉舒铁路。",
+        "pred": "2011年12月1日，第二次铁路车站在2016年1月1日开通。"
+      },
+      {
+        "noisy": "📱紫喉领蜂鸟（学名：Ｈeliangelus　viola），是雨燕目蜂鸟科的一种鸟类。★",
+        "clean": "紫喉领蜂鸟（学名：Heliangelus viola），是雨燕目蜂鸟科的一种鸟类。",
+        "pred": "白龙科（学名：Parisala sariana），又名白龙科，是一种种植物，属于鸟类，是一种种类，属于鸟类。"
+      },
+      {
+        "noisy": "《皇极历》，是中国古代历法，隋朝刘焯撰写，成书于隋文帝仁寿四年（６０４年），没有颁布施行。",
+        "clean": "《皇极历》，是中国古代历法，隋朝刘焯撰写，成书于隋文帝仁寿四年（604年），没有颁布施行。",
+        "pred": "《王子》，是中国古代文学的一部分，由于《王子》、《王子》、《王子》、《王子》、《王子》、《王子》、《王子》、《王子》、《王"
+      }
+    ]
+  },
+  "continuation_probes": [
+    {
+      "prompt": "中国地大物博，共有三十四个省级行政区",
+      "continuation": "，其中中国大陆的一个地区，位于中国广东省广州市，是中国广东省广州市的一个"
+    },
+    {
+      "prompt": "不要把这份重要文件寄给原来的联系人了，她",
+      "continuation": "的名字是“不是”。"
+    },
+    {
+      "prompt": "广东省深圳市南山区",
+      "continuation": "西南街道：西山街道是广西壮族自治区南昌市西山区下辖的乡级行政区，辖区内有"
+    }
+  ],
+  "checkpoint": "checkpoints\\pretrain_v4_small.pt",
+  "history": [
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 100,
+      "total_steps": 1200,
+      "lr": 0.00025,
+      "loss": 7.814,
+      "bpb": 11.2732,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 200,
+      "total_steps": 1200,
+      "lr": 0.000296,
+      "loss": 5.8703,
+      "bpb": 8.469,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 300,
+      "total_steps": 1200,
+      "lr": 0.000282,
+      "loss": 4.7427,
+      "bpb": 6.8422,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 400,
+      "total_steps": 1200,
+      "lr": 0.000258,
+      "loss": 4.2381,
+      "bpb": 6.1142,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 500,
+      "total_steps": 1200,
+      "lr": 0.000226,
+      "loss": 4.0032,
+      "bpb": 5.7755,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 600,
+      "total_steps": 1200,
+      "lr": 0.000188,
+      "loss": 3.8284,
+      "bpb": 5.5232,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 700,
+      "total_steps": 1200,
+      "lr": 0.000149,
+      "loss": 3.7032,
+      "bpb": 5.3425,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 800,
+      "total_steps": 1200,
+      "lr": 0.000112,
+      "loss": 3.5927,
+      "bpb": 5.1832,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 900,
+      "total_steps": 1200,
+      "lr": 7.8e-05,
+      "loss": 3.5374,
+      "bpb": 5.1034,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1000,
+      "total_steps": 1200,
+      "lr": 5.2e-05,
+      "loss": 3.4886,
+      "bpb": 5.033,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1100,
+      "total_steps": 1200,
+      "lr": 3.6e-05,
+      "loss": 3.4373,
+      "bpb": 4.959,
+      "vram_mb": 2041.5
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1200,
+      "total_steps": 1200,
+      "lr": 3e-05,
+      "loss": 3.4123,
+      "bpb": 4.9229,
+      "vram_mb": 2041.5
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "milestone": "M2",
+  "tier": "v4_small",
+  "arch_hash": "bd77bc232d33690cdde4a362298215cd7d4784acdd314091ab89ec3832ee7ec4",
+  "backend": "rocm",
+  "steps": 1200,
+  "elapsed_sec": 1236.5,
+  "peak_vram_mb": 1459.7,
+  "initial_val_bpb": 12.144,
+  "final_val_bpb": 4.7472,
+  "bpb_converged": true,
+  "zero_shot_denoise": {
+    "evaluated": 36,
+    "exact_match_rate": 0.0278,
+    "char_accuracy": 0.2301,
+    "samples": [
+      {
+        "noisy": "🙏４．练习编程，例如通过写小程序、练习算法题、参加编程挑战等方式。☎️",
+        "clean": "4.练习编程，例如通过写小程序、练习算法题、参加编程挑战等方式。",
+        "pred": "3. 学习编程，如何在线学习编程语言中的应用。"
+      },
+      {
+        "noisy": "但神力女超人被聯合國任命为荣誉大使只做到2016年12月16日，结束这位漫画人物为期不到两个月的短命任期。",
+        "clean": "但神力女超人被联合国任命为荣誉大使只做到2016年12月16日，结束这位漫画人物为期不到两个月的短命任期。",
+        "pred": "但神经网络在2014年1月11日在2013年1月1日在2011年1月1日发表的一个月，在2011年1月1日的2月1日，在2011年1月1日"
+      },
+      {
+        "noisy": "🙏地点：上海　\"上海今天晴朗，气温２５摄氏度。\"📱",
+        "clean": "地点：上海 \"上海今天晴朗，气温25摄氏度。\"",
+        "pred": "地点：上海 上海 上海 上海 \"上海 \"天气\""
+      },
+      {
+        "noisy": "☎️2009年7月1日，2016次列车不再经过三棵树铁路及停靠哈尔滨東站，改为全程行走于拉滨铁路和吉舒铁路。🙏",
+        "clean": "2009年7月1日，2016次列车不再经过三棵树铁路及停靠哈尔滨东站，改为全程行走于拉滨铁路和吉舒铁路。",
+        "pred": "2009年10月19日，2019年1月1日，2010年12月15日，2019年12月15日，2010年11月1日，列车于2011年1月1"
+      },
+      {
+        "noisy": "📱紫喉领蜂鸟（学名：Ｈeliangelus　viola），是雨燕目蜂鸟科的一种鸟类。★",
+        "clean": "紫喉领蜂鸟（学名：Heliangelus viola），是雨燕目蜂鸟科的一种鸟类。",
+        "pred": "黄雀（学名：Charana manis），是一种生存于水晶科的鸟类，属于白垩纪的鸟类。"
+      },
+      {
+        "noisy": "《皇极历》，是中国古代历法，隋朝刘焯撰写，成书于隋文帝仁寿四年（６０４年），没有颁布施行。",
+        "clean": "《皇极历》，是中国古代历法，隋朝刘焯撰写，成书于隋文帝仁寿四年（604年），没有颁布施行。",
+        "pred": "《太平帝》，是中国古代文学家，曾任中国古代文学家、文学家、文学家、文学家、文学家、文学家、文学家、文学家、文学家、文学家、文学"
+      }
+    ]
+  },
+  "continuation_probes": [
+    {
+      "prompt": "中国地大物博，共有三十四个省级行政区",
+      "continuation": "，其中一个地方政府、地方政府、地方政府、地方政府、地方政府、地方政府、地"
+    },
+    {
+      "prompt": "不要把这份重要文件寄给原来的联系人了，她",
+      "continuation": "的父亲也是一个非常重要的人。"
+    },
+    {
+      "prompt": "广东省深圳市南山区",
+      "continuation": "：其中广东省（简称广东）下辖南海市（常简写为南海），南山区隶属于广东省南"
+    }
+  ],
+  "checkpoint": "checkpoints\\pretrain_v4_4k_small.pt",
+  "history": [
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 100,
+      "total_steps": 1200,
+      "lr": 0.000333,
+      "loss": 7.1889,
+      "bpb": 10.3715,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 200,
+      "total_steps": 1200,
+      "lr": 0.000395,
+      "loss": 5.5994,
+      "bpb": 8.0782,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 300,
+      "total_steps": 1200,
+      "lr": 0.000376,
+      "loss": 4.5151,
+      "bpb": 6.5139,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 400,
+      "total_steps": 1200,
+      "lr": 0.000344,
+      "loss": 4.063,
+      "bpb": 5.8616,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 500,
+      "total_steps": 1200,
+      "lr": 0.000301,
+      "loss": 3.838,
+      "bpb": 5.5371,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 600,
+      "total_steps": 1200,
+      "lr": 0.000251,
+      "loss": 3.6743,
+      "bpb": 5.3009,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 700,
+      "total_steps": 1200,
+      "lr": 0.000199,
+      "loss": 3.5596,
+      "bpb": 5.1354,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 800,
+      "total_steps": 1200,
+      "lr": 0.000149,
+      "loss": 3.4633,
+      "bpb": 4.9965,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 900,
+      "total_steps": 1200,
+      "lr": 0.000104,
+      "loss": 3.3807,
+      "bpb": 4.8773,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1000,
+      "total_steps": 1200,
+      "lr": 7e-05,
+      "loss": 3.3244,
+      "bpb": 4.7961,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1100,
+      "total_steps": 1200,
+      "lr": 4.8e-05,
+      "loss": 3.273,
+      "bpb": 4.722,
+      "vram_mb": 1459.7
+    },
+    {
+      "stage": "M2_pretrain",
+      "epoch": 1,
+      "step": 1200,
+      "total_steps": 1200,
+      "lr": 4e-05,
+      "loss": 3.2464,
+      "bpb": 4.6836,
+      "vram_mb": 1459.7
+    }
+  ]
+}
