@@ -1,0 +1,107 @@
+{
+  "git_commit": "a0ac02e",
+  "arch_hash": "bd77bc232d33690cdde4a362298215cd7d4784acdd314091ab89ec3832ee7ec4",
+  "ckpt_sha256": "74d57ef2f8c40a3964e7f5ace1d5e68d27115e5084d929a9e07ec1f7de5ddbf8",
+  "samples": 16,
+  "json_parse_rate": 1.0,
+  "field_accuracy": 0.9911,
+  "exact_match": 0.9375,
+  "per_field_accuracy": {
+    "recipient_name": 1.0,
+    "phone": 1.0,
+    "province": 1.0,
+    "city": 1.0,
+    "district": 1.0,
+    "street": 1.0,
+    "detail_address": 0.9375
+  },
+  "mask_fidelity": 1.0,
+  "masked_field_accuracy": 1.0,
+  "masked_samples": 0,
+  "complex_phone_accuracy": 1.0,
+  "complex_phone_samples": 0,
+  "mean_latency_ms": 260.56,
+  "buckets": {
+    "hk_cantonese_islands": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_cantonese_no_prefix": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_comma_subarea_tseungkwano": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_en_zh_mixed_reverse": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_en_zh_mixed_reverse_south": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_glued_alphanum_shop": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_multiline_addr_first_plus852dash": {
+      "samples": 1,
+      "field_accuracy": 0.8571,
+      "exact_match": 0.0
+    },
+    "hk_multiline_en_mall_852noplus": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_phone_first_name_last_no_prefix": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_pipe_kv_plus852": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_sender_recipient_en_mall_note": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_sf_locker_code": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_slash_delim_number_range": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_space_en_floor_no_prefix": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_tab_simp_reverse_zip": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    },
+    "hk_unlabeled_sender_recipient": {
+      "samples": 1,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    }
+  },
+  "blind_test_sha256": "4f9cdfa1104ec3c5f8abbb7c064f60cc8f5dc370c50276804316c7eecb5a4dad"
+}
