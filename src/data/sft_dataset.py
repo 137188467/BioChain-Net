@@ -104,10 +104,10 @@ def check_blind_test_leakage(
 class Seq2JsonSFTDataset(Dataset[dict[str, Any]]):
     """Loads (raw_text -> [think_trace] -> canonical 7-field JSON) JSONL examples."""
 
-    def __init__(self, jsonl_path: str | Path, max_byte_len: int = 1024) -> None:
+    def __init__(self, jsonl_path: str | Path, max_byte_len: int = 1024, tokenizer: Any = None) -> None:
         self.path = Path(jsonl_path)
         self.max_byte_len = max_byte_len
-        self.tokenizer = ByteTokenizer()
+        self.tokenizer = tokenizer if tokenizer is not None else ByteTokenizer()
         self.examples: list[tuple[list[int], int]] = []
 
         if self.path.exists():
@@ -137,9 +137,9 @@ class Seq2JsonSFTDataset(Dataset[dict[str, Any]]):
         return {"ids": ids, "loss_start": loss_start}
 
 
-def collate_sft_batch(batch: list[dict[str, Any]]) -> tuple[torch.Tensor, torch.Tensor]:
+def collate_sft_batch(batch: list[dict[str, Any]], pad_id: int = PAD_ID) -> tuple[torch.Tensor, torch.Tensor]:
     max_len = max(len(item["ids"]) for item in batch)
-    input_ids = torch.full((len(batch), max_len), PAD_ID, dtype=torch.long)
+    input_ids = torch.full((len(batch), max_len), pad_id, dtype=torch.long)
     labels = torch.full((len(batch), max_len), -100, dtype=torch.long)
     for idx, item in enumerate(batch):
         ids = item["ids"]
@@ -148,3 +148,9 @@ def collate_sft_batch(batch: list[dict[str, Any]]) -> tuple[torch.Tensor, torch.
         input_ids[idx, : len(ids)] = t
         labels[idx, start : len(ids)] = t[start:]
     return input_ids, labels
+
+
+def make_collate_sft_batch(pad_id: int):
+    def _collate(batch: list[dict[str, Any]]) -> tuple[torch.Tensor, torch.Tensor]:
+        return collate_sft_batch(batch, pad_id=pad_id)
+    return _collate

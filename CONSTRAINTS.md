@@ -11,11 +11,11 @@
    - 严禁在网络输入前做繁简转换、全角转半角、去空格/分隔符/Emoji、正则提取电话或词典特征工程。
    - 严禁在网络输出后做正则清洗、词表补全省市、“取最长 B-I 段”等后处理修复。
 2. **范式锁定（Seq2JSON，不做 BIO 标注）**：
-   - 输入为原始 UTF-8 字节流（固定 264 词表：256 字节 + 8 控制符，零 OOV、零动态词表扩容）。
+   - V2/V3 输入为原始 UTF-8 字节流（固定 264 词表：256 字节 + 8 控制符，零 OOV、零动态词表扩容）；**V4 起升级为静态冻结字符级词表（`V = 12,288`：核心简繁汉字/ASCII/全角/标点 1 字符 = 1 元素 + 8 个 JSON 字段控制符 + 256 字节 Byte-Fallback 零 OOV 兜底 + 512 预留热插槽，永不动态扩容）**。
    - 输出直接为**纠错规范化、主字形保真的 7 字段 JSON**（`recipient_name / phone / province / city / district / street / detail_address`）：全字段随输入主字形保真（繁体输入留繁体、简体输入留简体；纯英文或无明显汉字主字形时行政区划默认规范简体），全角转半角，英文地标与字母数字门牌原样保真。
    - 严禁引入 `rfind` / 子序列对齐脚手架制造中间标签。
 3. **架构一次定型 + 全链路可微**：
-   - 主干锁定为「局部字节编码器（V3 起采用 `utf8_boundary_4b` 汉字 3B 独立 + ASCII 4B 聚合变长 Patch）+ 慢权重（RMSNorm / RoPE / GQA / SwiGLU）+ 可微快权重记忆（Chunkwise Delta Rule）+ 局部字节解码器」。
+   - 主干锁定为「前端嵌入（V2 固定 2B Patch / V3 `utf8_boundary_4b` 变长 Patch / **V4 字符级 Embedding + Weight-Tied LM Head，无局部 Patch 卷积**）+ 慢权重（RMSNorm / RoPE / GQA / SwiGLU）+ 可微快权重记忆（Chunkwise Delta Rule）」。
    - 严禁引入不可微的硬赫布图、硬 k-WTA、硬不应期旁路；全网所有参数必须端到端梯度贯通。
    - 检查点必须携带 `arch_hash`，阶段二（SFT）与阶段三（持续学习）不得改动模型主体结构。
 4. **完全从零自主训练**：

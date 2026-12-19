@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -22,14 +23,18 @@
 #include <vector>
 
 #include "byte_tokenizer.hpp"
+#include "char_tokenizer.hpp"
 
 namespace biochain {
 
 struct BioChainConfig {
     std::string tier = "v2_base";
     std::string patch_mode = "fixed";
+    std::string tokenizer_mode = "byte";
+    std::string vocab_file;
     std::string arch_hash;
     std::string export_dtype = "float32";
+    bool tie_word_embeddings = false;
     int64_t vocab_size = VOCAB_SIZE;
     int64_t patch_size = 2;
     int64_t d_model = 768;
@@ -40,6 +45,7 @@ struct BioChainConfig {
     int64_t ffn_hidden_dim = 2048;
     int64_t delta_chunk_size = 32;
     int64_t max_byte_len = 1024;
+    int64_t max_seq_len = 512;
     double rope_theta = 10000.0;
 
     static BioChainConfig from_json_file(const std::string& path) {
@@ -52,8 +58,11 @@ struct BioChainConfig {
         BioChainConfig cfg;
         cfg.tier = j.value("tier", "v2_base");
         cfg.patch_mode = j.value("patch_mode", "fixed");
+        cfg.tokenizer_mode = j.value("tokenizer_mode", "byte");
+        cfg.vocab_file = j.value("vocab_file", "");
         cfg.arch_hash = j.value("arch_hash", "");
         cfg.export_dtype = j.value("export_dtype", "float32");
+        cfg.tie_word_embeddings = j.value("tie_word_embeddings", false);
         cfg.vocab_size = j.value("vocab_size", VOCAB_SIZE);
         cfg.patch_size = j.value("patch_size", int64_t(2));
         cfg.d_model = j.value("d_model", int64_t(768));
@@ -64,6 +73,7 @@ struct BioChainConfig {
         cfg.ffn_hidden_dim = j.value("ffn_hidden_dim", int64_t(2048));
         cfg.delta_chunk_size = j.value("delta_chunk_size", int64_t(32));
         cfg.max_byte_len = j.value("max_byte_len", int64_t(1024));
+        cfg.max_seq_len = j.value("max_seq_len", int64_t(512));
         cfg.rope_theta = j.value("rope_theta", 10000.0);
         return cfg;
     }
@@ -562,8 +572,12 @@ struct InferResult {
 class BioChainV2Model {
 public:
     BioChainConfig config;
+    CharTokenizer char_tokenizer;
     bool using_int8 = false;
     bool using_int4 = false;
+
+    // V4 Character-level weight-tied embedding (shares lm_head when quantized)
+    LinearLayer v4_token_emb_linear;
 
     // Encoder
     torch::Tensor byte_embedding_w;
@@ -675,12 +689,25 @@ public:
             return layer;
         };
 
-        byte_embedding_w = get("patch_encoder.byte_embedding.weight");
-        local_conv.depthwise_w = get("patch_encoder.local_conv.depthwise.weight").squeeze(1);
-        local_conv.pointwise = get_linear("patch_encoder.local_conv.pointwise.weight");
-        local_norm_w = get("patch_encoder.local_norm.weight");
-        patch_proj = get_linear("patch_encoder.patch_proj.weight");
-        patch_norm_w = get("patch_encoder.patch_norm.weight");
+        const bool is_v4 = (config.tokenizer_mode == "char_byte_fallback");
+        if (is_v4) {
+            std::string vocab_path = config.vocab_file;
+            if (!vocab_path.empty() && vocab_path.find('/') == std::string::npos && vocab_path.find('\\') == std::string::npos) {
+                auto slash = config_path.find_last_of("/\\");
+                if (slash != std::string::npos) {
+                    vocab_path = config_path.substr(0, slash + 1) + vocab_path;
+                }
+            }
+            char_tokenizer.load(vocab_path);
+            v4_token_emb_linear = get_linear("token_embedding.weight");
+        } else {
+            byte_embedding_w = get("patch_encoder.byte_embedding.weight");
+            local_conv.depthwise_w = get("patch_encoder.local_conv.depthwise.weight").squeeze(1);
+            local_conv.pointwise = get_linear("patch_encoder.local_conv.pointwise.weight");
+            local_norm_w = get("patch_encoder.local_norm.weight");
+            patch_proj = get_linear("patch_encoder.patch_proj.weight");
+            patch_norm_w = get("patch_encoder.patch_norm.weight");
+        }
 
         int64_t head_dim = config.d_model / config.n_heads;
         int64_t kv_repeat = config.n_heads / config.n_kv_heads;
@@ -734,24 +761,217 @@ public:
         }
 
         backbone_norm_w = get("backbone_norm.weight");
-        bos_patch = get("byte_decoder.bos_patch");
-        pos_in_patch_w = get("byte_decoder.pos_in_patch.weight");
-        fuse_proj = get_linear("byte_decoder.fuse_proj.weight");
-        refine_conv.depthwise_w = get("byte_decoder.refine_conv.depthwise.weight").squeeze(1);
-        refine_conv.pointwise = get_linear("byte_decoder.refine_conv.pointwise.weight");
-        out_norm_w = get("byte_decoder.out_norm.weight");
-        lm_head = get_linear("byte_decoder.lm_head.weight");
+        if (is_v4) {
+            if (config.tie_word_embeddings) {
+                lm_head = v4_token_emb_linear;
+            } else {
+                lm_head = get_linear("lm_head.weight");
+            }
+        } else {
+            bos_patch = get("byte_decoder.bos_patch");
+            pos_in_patch_w = get("byte_decoder.pos_in_patch.weight");
+            fuse_proj = get_linear("byte_decoder.fuse_proj.weight");
+            refine_conv.depthwise_w = get("byte_decoder.refine_conv.depthwise.weight").squeeze(1);
+            refine_conv.pointwise = get_linear("byte_decoder.refine_conv.pointwise.weight");
+            out_norm_w = get("byte_decoder.out_norm.weight");
+            lm_head = get_linear("byte_decoder.lm_head.weight");
+        }
 
-        int64_t max_rope_len = std::max<int64_t>(1024, config.max_byte_len + 256);
+        int64_t max_rope_len = std::max<int64_t>(1024, (is_v4 ? config.max_seq_len : config.max_byte_len) + 256);
         auto inv_freq = 1.0 / torch::pow(
             config.rope_theta,
             torch::arange(0, head_dim, 2, torch::kFloat32) / static_cast<double>(head_dim));
         auto positions = torch::arange(max_rope_len, torch::kFloat32);
         auto freqs = torch::outer(positions, inv_freq);
         auto emb = torch::cat({freqs, freqs}, -1);
-        auto act_dtype = byte_embedding_w.scalar_type();
+        auto act_dtype = is_v4 ? backbone_norm_w.scalar_type() : byte_embedding_w.scalar_type();
         cos_table = emb.cos().to(act_dtype).unsqueeze(0).unsqueeze(0);
         sin_table = emb.sin().to(act_dtype).unsqueeze(0).unsqueeze(0);
+    }
+
+    torch::Tensor v4_lookup_embeddings(const std::vector<int64_t>& ids) const {
+        int64_t t = static_cast<int64_t>(ids.size());
+        int64_t d = config.d_model;
+        if (v4_token_emb_linear.quant_bits == 0) {
+            auto idx_t = torch::tensor(ids, torch::kLong).unsqueeze(0);
+            return torch::embedding(v4_token_emb_linear.weight, idx_t);
+        }
+        auto out = torch::empty({1, t, d}, torch::kFloat32);
+        float* dst = out.data_ptr<float>();
+        if (v4_token_emb_linear.quant_bits == 8) {
+            const int8_t* w = v4_token_emb_linear.weight.data_ptr<int8_t>();
+            const float* sc = v4_token_emb_linear.scale.data_ptr<float>();
+            for (int64_t i = 0; i < t; ++i) {
+                int64_t tid = ids[i];
+                const int8_t* row = w + tid * d;
+                float s = sc[tid];
+                float* drow = dst + i * d;
+                for (int64_t j = 0; j < d; ++j) {
+                    drow[j] = static_cast<float>(row[j]) * s;
+                }
+            }
+            return out;
+        }
+        throw std::runtime_error("Unsupported quantization bits for V4 token_embedding lookup");
+    }
+
+    InferResult infer_single_char(
+        const std::string& raw_text,
+        const std::string& task_name = "recipient_extraction",
+        bool enable_think = false,
+        int64_t max_new_tokens = 256) const {
+        torch::NoGradGuard no_grad;
+
+        auto prompt_ids = char_tokenizer.build_prompt_ids(raw_text, task_name, enable_think);
+        int64_t t0 = static_cast<int64_t>(prompt_ids.size());
+        int64_t d = config.d_model;
+        int64_t total_cap = t0 + max_new_tokens;
+        int64_t head_dim = d / config.n_heads;
+
+        auto h = v4_lookup_embeddings(prompt_ids);
+        auto act_dtype = h.scalar_type();
+
+        std::vector<torch::Tensor> k_bufs(config.n_layers);
+        std::vector<torch::Tensor> v_bufs(config.n_layers);
+        std::vector<int64_t> kv_lens(config.n_layers, 0);
+        std::vector<torch::Tensor> delta_states(config.n_layers);
+
+        for (int64_t i = 0; i < config.n_layers; ++i) {
+            if (!is_delta[i]) {
+                k_bufs[i] = torch::empty({1, config.n_kv_heads, total_cap + 2, head_dim}, h.options());
+                v_bufs[i] = torch::empty({1, config.n_kv_heads, total_cap + 2, head_dim}, h.options());
+            }
+        }
+
+        for (int64_t i = 0; i < config.n_layers; ++i) {
+            if (is_delta[i]) {
+                h = delta_blocks[i].forward_with_cache(h, delta_states[i]);
+            } else {
+                h = slow_blocks[i].forward_with_cache(h, k_bufs[i], v_bufs[i], kv_lens[i], cos_table, sin_table);
+            }
+        }
+        h = detail::rms_norm(h, backbone_norm_w);
+        auto last_logits = lm_head.forward(h.slice(1, t0 - 1, t0)).select(1, 0);
+
+        std::vector<int64_t> generated_ids;
+        generated_ids.reserve(max_new_tokens + 1);
+        generated_ids.push_back(prompt_ids.back());
+
+        double logprob_sum = 0.0;
+        int64_t gen_steps = 0;
+        int utf8_rem = 0;
+        int64_t cont_lo = V4_BYTE_FALLBACK_START + 0x80;
+        int64_t cont_hi = V4_BYTE_FALLBACK_START + 0xBF;
+        std::vector<int64_t> one_tok(1, 0);
+
+        for (int64_t pos = t0; pos < total_cap; ++pos) {
+            auto logits_f = last_logits.to(torch::kFloat32).clone();
+            float* lp_ptr = logits_f.data_ptr<float>();
+            const float neg_inf = -std::numeric_limits<float>::infinity();
+
+            if (utf8_rem > 0) {
+                for (int64_t v = 0; v < config.vocab_size; ++v) {
+                    if (v < cont_lo || v > cont_hi) lp_ptr[v] = neg_inf;
+                }
+            } else {
+                lp_ptr[V4_PAD_ID] = neg_inf;
+                lp_ptr[V4_BOS_ID] = neg_inf;
+                lp_ptr[V4_TASK_ID] = neg_inf;
+                for (int64_t v = 8; v < 16; ++v) lp_ptr[v] = neg_inf;
+                for (int64_t b = 0x80; b <= 0xC1; ++b) lp_ptr[V4_BYTE_FALLBACK_START + b] = neg_inf;
+                for (int64_t b = 0xF5; b <= 0xFF; ++b) lp_ptr[V4_BYTE_FALLBACK_START + b] = neg_inf;
+                for (int64_t v = char_tokenizer.first_inactive_reserved; v < config.vocab_size; ++v) {
+                    lp_ptr[v] = neg_inf;
+                }
+            }
+
+            auto log_probs = torch::log_softmax(logits_f, -1);
+            int64_t next_tok = log_probs.argmax(-1).item<int64_t>();
+            double tok_lp = log_probs[0][next_tok].item<double>();
+
+            logprob_sum += tok_lp;
+            gen_steps += 1;
+            generated_ids.push_back(next_tok);
+
+            if (utf8_rem > 0) {
+                utf8_rem -= 1;
+                cont_lo = V4_BYTE_FALLBACK_START + 0x80;
+                cont_hi = V4_BYTE_FALLBACK_START + 0xBF;
+            } else if (next_tok >= V4_BYTE_FALLBACK_START && next_tok <= V4_BYTE_FALLBACK_END) {
+                int64_t b = next_tok - V4_BYTE_FALLBACK_START;
+                if (b >= 0xC2 && b <= 0xDF) {
+                    utf8_rem = 1;
+                    cont_lo = V4_BYTE_FALLBACK_START + 0x80;
+                    cont_hi = V4_BYTE_FALLBACK_START + 0xBF;
+                } else if (b >= 0xE0 && b <= 0xEF) {
+                    utf8_rem = 2;
+                    cont_lo = V4_BYTE_FALLBACK_START + (b == 0xE0 ? 0xA0 : 0x80);
+                    cont_hi = V4_BYTE_FALLBACK_START + (b == 0xED ? 0x9F : 0xBF);
+                } else if (b >= 0xF0 && b <= 0xF4) {
+                    utf8_rem = 3;
+                    cont_lo = V4_BYTE_FALLBACK_START + (b == 0xF0 ? 0x90 : 0x80);
+                    cont_hi = V4_BYTE_FALLBACK_START + (b == 0xF4 ? 0x8F : 0xBF);
+                }
+            }
+
+            if (next_tok == V4_EOS_ID || pos == total_cap - 1) {
+                break;
+            }
+
+            one_tok[0] = next_tok;
+            auto h_1 = v4_lookup_embeddings(one_tok).to(act_dtype);
+            for (int64_t i = 0; i < config.n_layers; ++i) {
+                if (is_delta[i]) {
+                    h_1 = delta_blocks[i].forward_with_cache(h_1, delta_states[i]);
+                } else {
+                    h_1 = slow_blocks[i].forward_with_cache(h_1, k_bufs[i], v_bufs[i], kv_lens[i], cos_table, sin_table);
+                }
+            }
+            h_1 = detail::rms_norm(h_1, backbone_norm_w);
+            last_logits = lm_head.forward(h_1).select(1, 0);
+        }
+
+        double mean_lp = logprob_sum / std::max<int64_t>(1, gen_steps);
+        double confidence = std::clamp(std::exp(mean_lp), 0.0, 1.0);
+        confidence = std::round(confidence * 10000.0) / 10000.0;
+
+        auto [think_text, json_text] = char_tokenizer.extract_json_payload(generated_ids);
+
+        static const char* kCanonicalKeys[] = {
+            "recipient_name", "phone", "province", "city", "district", "street", "detail_address"
+        };
+        nlohmann::json fields = nlohmann::json::object();
+        for (const char* k : kCanonicalKeys) {
+            fields[k] = "";
+        }
+
+        bool json_valid = false;
+        try {
+            auto candidate = nlohmann::json::parse(json_text);
+            if (candidate.is_object()) {
+                bool all_present = true;
+                for (const char* k : kCanonicalKeys) {
+                    if (candidate.contains(k)) {
+                        fields[k] = candidate[k].is_string() ? candidate[k].get<std::string>() : candidate[k].dump();
+                    } else {
+                        all_present = false;
+                    }
+                }
+                json_valid = all_present;
+            }
+        } catch (...) {
+            json_valid = false;
+        }
+
+        InferResult out;
+        out.fields = std::move(fields);
+        out.raw_json = std::move(json_text);
+        out.json_valid = json_valid;
+        out.think_trace = std::move(think_text);
+        out.thinking_mode = enable_think ? "slow_think" : "fast_direct";
+        out.confidence = confidence;
+        out.arch_hash = config.arch_hash;
+        return out;
     }
 
     InferResult infer_single(
@@ -759,6 +979,9 @@ public:
         const std::string& task_name = "recipient_extraction",
         bool enable_think = false,
         int64_t max_new_bytes = 512) const {
+        if (config.tokenizer_mode == "char_byte_fallback") {
+            return infer_single_char(raw_text, task_name, enable_think, max_new_bytes);
+        }
         if (config.patch_mode == "utf8_boundary_4b") {
             return infer_single_utf8(raw_text, task_name, enable_think, max_new_bytes);
         }

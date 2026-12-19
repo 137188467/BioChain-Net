@@ -19,10 +19,12 @@ import torch
 from torch.utils.data import DataLoader
 import yaml
 
-from src.data.pretrain_dataset import PackedPretrainByteDataset
+from src.data.pretrain_dataset import PackedPretrainByteDataset, PackedPretrainCharDataset
 from src.hardware.device_manager import DeviceManager
 from src.model.biochain_v2 import BioChainV2Config, BioChainV2Model
+from src.model.biochain_v4 import BioChainV4Config, BioChainV4Model
 from src.model.byte_tokenizer import BOS_ID, ByteTokenizer, JSON_START_ID, TASK_ID
+from src.model.char_tokenizer import CharTokenizer
 
 
 @torch.no_grad()
@@ -55,7 +57,7 @@ def evaluate_val_bpb(
 
 @torch.no_grad()
 def evaluate_zero_shot_denoise(
-    model: BioChainV2Model,
+    model: Any,
     denoise_jsonl: Path,
     dm: DeviceManager,
     limit: int = 24,
@@ -63,7 +65,7 @@ def evaluate_zero_shot_denoise(
     if not denoise_jsonl.exists():
         return {"evaluated": 0, "exact_match_rate": 0.0, "char_accuracy": 0.0, "samples": []}
     model.eval()
-    tok = ByteTokenizer()
+    tok: Any = CharTokenizer() if isinstance(model, BioChainV4Model) else ByteTokenizer()
     rows: list[dict[str, str]] = []
     with denoise_jsonl.open("r", encoding="utf-8") as fh:
         for line in fh:
@@ -80,7 +82,7 @@ def evaluate_zero_shot_denoise(
     for row in rows:
         noisy = row["noisy"]
         clean = row["clean"]
-        prompt = [BOS_ID, TASK_ID] + tok.encode_raw("denoise\n") + tok.encode_raw(noisy) + [JSON_START_ID]
+        prompt = [tok.bos_id, tok.task_id] + tok.encode_raw("denoise\n") + tok.encode_raw(noisy) + [tok.json_start_id]
         prompt_t = torch.tensor([prompt], dtype=torch.long, device=dm.info.device)
         lengths_t = torch.tensor([len(prompt)], dtype=torch.long, device=dm.info.device)
         max_new = min(220, len(tok.encode_raw(clean)) + 16)
@@ -106,9 +108,10 @@ def evaluate_zero_shot_denoise(
 
 
 @torch.no_grad()
-def evaluate_chinese_continuation(model: BioChainV2Model, dm: DeviceManager) -> list[dict[str, str]]:
+def evaluate_chinese_continuation(model: Any, dm: DeviceManager) -> list[dict[str, str]]:
     model.eval()
-    tok = ByteTokenizer()
+    is_v4 = isinstance(model, BioChainV4Model)
+    tok: Any = CharTokenizer() if is_v4 else ByteTokenizer()
     prompts = [
         "中国地大物博，共有三十四个省级行政区",
         "不要把这份重要文件寄给原来的联系人了，她",
@@ -116,11 +119,18 @@ def evaluate_chinese_continuation(model: BioChainV2Model, dm: DeviceManager) -> 
     ]
     out: list[dict[str, str]] = []
     for p in prompts:
-        ids = [BOS_ID] + tok.encode_raw(p)
+        ids = [tok.bos_id] + tok.encode_raw(p)
         t = torch.tensor([ids], dtype=torch.long, device=dm.info.device)
-        full, _ = model.generate(t, max_new_bytes=72, temperature=0.0)
-        cont_ids = full[0, len(ids) :].detach().cpu().tolist()
-        out.append({"prompt": p, "continuation": tok.decode_bytes(cont_ids, skip_control=True)})
+        if is_v4:
+            lengths_t = torch.tensor([len(ids)], dtype=torch.long, device=dm.info.device)
+            with dm.autocast():
+                full, _ = model.generate_cached(t, lengths_t, min_prompt_len=len(ids), max_new_bytes=36)
+            cont_ids = full[0, len(ids) :].detach().cpu().tolist()
+            out.append({"prompt": p, "continuation": tok.decode_tokens(cont_ids, skip_control=True)})
+        else:
+            full, _ = model.generate(t, max_new_bytes=72, temperature=0.0)
+            cont_ids = full[0, len(ids) :].detach().cpu().tolist()
+            out.append({"prompt": p, "continuation": tok.decode_bytes(cont_ids, skip_control=True)})
     return out
 
 
@@ -143,7 +153,9 @@ def main() -> None:
 
     with Path(args.config).open("r", encoding="utf-8") as fh:
         raw_cfg = yaml.safe_load(fh)
-    cfg = BioChainV2Config.from_dict(raw_cfg["model"])
+    model_raw = raw_cfg["model"]
+    is_v4 = model_raw.get("tokenizer_mode") == "char_byte_fallback"
+    cfg: Any = BioChainV4Config.from_dict(model_raw) if is_v4 else BioChainV2Config.from_dict(model_raw)
     train_cfg = raw_cfg["training"]
 
     batch_size = args.batch_size or int(train_cfg["batch_size"])
@@ -151,18 +163,20 @@ def main() -> None:
     base_lr = args.lr or float(train_cfg["learning_rate"])
 
     dm = DeviceManager()
-    dataset = PackedPretrainByteDataset(args.corpus, seq_len=args.seq_len, denoise_ratio=0.35)
+    ds_cls = PackedPretrainCharDataset if is_v4 else PackedPretrainByteDataset
+    dataset = ds_cls(args.corpus, seq_len=args.seq_len, denoise_ratio=0.35)
     if len(dataset) == 0:
-        raise ValueError("Pretraining corpus produced zero packed byte chunks.")
+        raise ValueError("Pretraining corpus produced zero packed chunks.")
 
     val_ds = (
-        PackedPretrainByteDataset([args.val_corpus], seq_len=args.seq_len, denoise_ratio=0.0, seed=999)
+        ds_cls([args.val_corpus], seq_len=args.seq_len, denoise_ratio=0.0, seed=999)
         if Path(args.val_corpus).exists()
         else None
     )
 
     loader = DataLoader(dataset, batch_size=batch_size, shuffle=True, drop_last=True)
-    model = BioChainV2Model(cfg, gradient_checkpointing=not args.no_grad_ckpt).to(dm.info.device)
+    model_cls = BioChainV4Model if is_v4 else BioChainV2Model
+    model = model_cls(cfg, gradient_checkpointing=not args.no_grad_ckpt).to(dm.info.device)
     optimizer = torch.optim.AdamW(
         model.parameters(),
         lr=base_lr,

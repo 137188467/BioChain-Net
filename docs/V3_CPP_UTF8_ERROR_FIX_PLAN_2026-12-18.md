@@ -101,4 +101,4 @@
 
 ## 五、环境前提备注
 
-- 当前开发机缺失完整 C++ 编译链（无 MSVC `cl.exe`、`cmake`、`libtorch`），后续修改 C++ 源码后需在具备 Visual Studio（C++ 桌面开发 + CMake）与 LibTorch CPU Release 的编译机/服务器上按 `deploy/cpp/README.md` 重新编译 `biochain_server.exe`。
+- 本机具备完整的 C++ 编译链（Visual Studio MSVC + CMake + LibTorch CPU Release，可按 `deploy/cpp/README.md` 直接本地重新编译 `biochain_server.exe`）；且项目已决策演进至 V4 字符级架构（详见 [`V4_CHAR_LEVEL_ARCH_PLAN_2026-12-18.md`](V4_CHAR_LEVEL_ARCH_PLAN_2026-12-18.md)）。

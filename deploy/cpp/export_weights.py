@@ -36,12 +36,15 @@ INT4_GROUP_SIZE = 32
 class WeightArchive(nn.Module):
     """Pure tensor container loadable via torch::jit::load() in C++ LibTorch."""
 
-    def __init__(self, state_dict: dict[str, torch.Tensor], quant_mode: str = "float32") -> None:
+    def __init__(self, state_dict: dict[str, torch.Tensor], quant_mode: str = "float32", tie_word_embeddings: bool = False) -> None:
         super().__init__()
         # Register tensors as buffers with dots replaced by '__' so TorchScript preserves every key cleanly.
         for key, tensor in state_dict.items():
             # Skip plastic_a / plastic_b since prepare_for_inference() already folded them into .weight
             if key.endswith(".plastic_a") or key.endswith(".plastic_b"):
+                continue
+            # When weight-tied (V4), skip duplicate lm_head.weight (C++ shares token_embedding.weight)
+            if tie_word_embeddings and key == "lm_head.weight":
                 continue
             t = tensor.detach().cpu().contiguous()
             is_quant_linear = (
@@ -110,7 +113,8 @@ def main() -> None:
         res = infer_single(model, text, torch.device("cpu"), task_name="recipient_extraction", enable_think=False, max_new_bytes=256)
         references.append({"input": text, "output": res})
 
-    archive = WeightArchive(model.state_dict(), quant_mode=args.dtype)
+    tie_emb = bool(getattr(model.config, "tie_word_embeddings", False))
+    archive = WeightArchive(model.state_dict(), quant_mode=args.dtype, tie_word_embeddings=tie_emb)
     scripted = torch.jit.script(archive)
 
     suffix = f"_{args.dtype}" if args.dtype in ("int8", "int4") else ""
@@ -120,6 +124,11 @@ def main() -> None:
     cfg_payload = model.config.to_dict()
     cfg_payload["export_dtype"] = args.dtype
     cfg_payload["weights_file"] = weights_path.name
+    if getattr(model.config, "tokenizer_mode", "") == "char_byte_fallback":
+        vocab_src = ROOT / "configs" / "v4_char_vocab.json"
+        vocab_dst = out_dir / f"{model.config.tier}{suffix}_vocab.json"
+        vocab_dst.write_text(vocab_src.read_text(encoding="utf-8"), encoding="utf-8")
+        cfg_payload["vocab_file"] = vocab_dst.name
     cfg_path = out_dir / f"{model.config.tier}{suffix}_config.json"
     cfg_path.write_text(json.dumps(cfg_payload, ensure_ascii=False, indent=2), encoding="utf-8")
 

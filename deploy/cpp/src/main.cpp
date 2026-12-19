@@ -154,7 +154,7 @@ int main(int argc, char** argv) {
                 {"arch_hash", out.arch_hash},
                 {"latency_ms", std::round(latency_ms * 10.0) / 10.0}
             };
-            res.set_content(response.dump(), "application/json; charset=utf-8");
+            res.set_content(response.dump(-1, ' ', false, json::error_handler_t::replace), "application/json; charset=utf-8");
         } catch (const std::exception& e) {
             res.status = 500;
             res.set_content(json({{"error", e.what()}}).dump(), "application/json; charset=utf-8");

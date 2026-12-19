@@ -1,0 +1,29 @@
+# BioChain-Net V4-Small (~48M) 字符级架构配置（1 字符 = 1 元素 + 256 字节零 OOV 兜底 + 8 字段控制符）
+# 核心特性：彻底物理根治 UTF-8 非法字节与 ASCII 相位撕裂，纯 CPU 延迟与 V3 持平（~1.1-1.3s）
+
+model:
+  tier: v4_small
+  tokenizer_mode: char_byte_fallback
+  vocab_size: 4096          # 16 控制 + 8 字段 + 256 字节兜底 + 96 ASCII + 160 全角 + 3304 高频简繁汉字 + 256 预留
+  d_model: 512
+  n_layers: 12              # 8 层 GQA 慢权重 + 4 层 Chunkwise DeltaMem 快权重
+  delta_layer_stride: 3     # 层索引 2, 5, 8, 11 为可微快权重记忆层
+  n_heads: 8
+  n_kv_heads: 2             # 分组查询注意力 (GQA)
+  ffn_hidden_dim: 1408      # SwiGLU 隐藏维（64 对齐）
+  delta_chunk_size: 32      # 分块并行 Delta Rule 块大小
+  max_seq_len: 512          # 字符级 512 Token 等价于 ~1200+ UTF-8 字节
+  rope_theta: 10000.0
+  dropout: 0.0
+  plastic_lora_rank: 16     # 清醒期低秩可塑性旁路秩
+  plastic_lora_alpha: 32.0
+  tie_word_embeddings: true # token_embedding 与 lm_head 共享权重
+
+training:
+  batch_size: 64
+  grad_accum_steps: 1
+  learning_rate: 3.0e-4
+  weight_decay: 0.1
+  warmup_steps: 500
+  kl_anchor_weight: 0.5
+  regression_max_drop: 0.005

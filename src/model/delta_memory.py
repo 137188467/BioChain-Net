@@ -133,9 +133,9 @@ class ChunkwiseDeltaMemory(nn.Module):
             prev_read = torch.matmul(kc, state.transpose(-1, -2)) * torch.exp(prev_log)
             rhs = beta_c * (vc - prev_read)
 
-            # Exact solve (I + L) U = R via nilpotent matmul doubling
-            inv_mat = self._invert_unit_lower(lower_mat)
-            u_write = torch.matmul(inv_mat, rhs)  # [B, H, C, d]
+            # Exact solve (I + L) U = R via unitriangular solve (numerically stable even for repeated tokens)
+            eye_c = torch.eye(c, device=x.device, dtype=torch.float32)
+            u_write = torch.linalg.solve_triangular(eye_c + lower_mat, rhs, upper=False, unitriangular=True)  # [B, H, C, d]
 
             # Chunk output o_i = exp(cum_log_i) M_{prev} q_i + sum_{j<=i} decay_{i,j} (q_i^T k_j) u_j
             qk = torch.matmul(qc, kc.transpose(-1, -2))

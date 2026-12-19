@@ -19,7 +19,9 @@ import yaml
 
 from src.hardware.device_manager import DeviceManager
 from src.model.biochain_v2 import BioChainV2Config, BioChainV2Model
+from src.model.biochain_v4 import BioChainV4Config, BioChainV4Model
 from src.model.byte_tokenizer import ByteTokenizer, PAD_ID
+from src.model.char_tokenizer import CharTokenizer
 
 CANONICAL_KEYS: tuple[str, ...] = (
     "recipient_name",
@@ -33,6 +35,16 @@ CANONICAL_KEYS: tuple[str, ...] = (
 
 
 _TOKENIZER = ByteTokenizer()
+_CHAR_TOKENIZER: CharTokenizer | None = None
+
+
+def _get_tokenizer(model: Any) -> ByteTokenizer | CharTokenizer:
+    global _CHAR_TOKENIZER
+    if isinstance(model, BioChainV4Model):
+        if _CHAR_TOKENIZER is None:
+            _CHAR_TOKENIZER = CharTokenizer()
+        return _CHAR_TOKENIZER
+    return _TOKENIZER
 
 
 def load_model_from_config(
@@ -40,12 +52,17 @@ def load_model_from_config(
     checkpoint_path: str | Path | None = None,
     device_manager: DeviceManager | None = None,
     optimize_for_inference: bool = False,
-) -> tuple[BioChainV2Model, DeviceManager]:
+) -> tuple[BioChainV2Model | BioChainV4Model, DeviceManager]:
     with Path(config_path).open("r", encoding="utf-8") as fh:
         raw_cfg = yaml.safe_load(fh)
-    cfg = BioChainV2Config.from_dict(raw_cfg["model"])
+    model_raw = raw_cfg["model"]
     dm = device_manager or DeviceManager()
-    model = BioChainV2Model(cfg).to(dm.info.device)
+    if model_raw.get("tokenizer_mode") == "char_byte_fallback":
+        cfg: Any = BioChainV4Config.from_dict(model_raw)
+        model: Any = BioChainV4Model(cfg).to(dm.info.device)
+    else:
+        cfg = BioChainV2Config.from_dict(model_raw)
+        model = BioChainV2Model(cfg).to(dm.info.device)
     if checkpoint_path is not None:
         payload = torch.load(checkpoint_path, map_location=dm.info.device, weights_only=False)
         model.load_verified_checkpoint(payload, strict=True)
@@ -57,7 +74,7 @@ def load_model_from_config(
 
 
 def infer_single(
-    model: BioChainV2Model,
+    model: BioChainV2Model | BioChainV4Model,
     raw_text: str,
     device: torch.device,
     task_name: str = "recipient_extraction",
@@ -65,7 +82,7 @@ def infer_single(
     max_new_bytes: int = 512,
 ) -> dict[str, Any]:
     """Run 100% pure end-to-end neural extraction without any input or output rule rewrite."""
-    tokenizer = _TOKENIZER
+    tokenizer = _get_tokenizer(model)
     prompt_ids = tokenizer.build_prompt_ids(raw_text, task_name=task_name, enable_think=enable_think)
     prompt_tensor = torch.tensor([prompt_ids], dtype=torch.long, device=device)
     lengths_t = torch.tensor([len(prompt_ids)], dtype=torch.long, device=device)
@@ -106,7 +123,7 @@ def infer_single(
 
 
 def infer_batch(
-    model: BioChainV2Model,
+    model: BioChainV2Model | BioChainV4Model,
     items: list[tuple[str, str]],
     device: torch.device,
     batch_size: int = 32,
@@ -114,7 +131,8 @@ def infer_batch(
     use_bf16: bool = True,
 ) -> list[dict[str, Any]]:
     """Pure end-to-end batched neural extraction (sorted by prompt length for minimal padding)."""
-    tokenizer = _TOKENIZER
+    tokenizer = _get_tokenizer(model)
+    pad_id = tokenizer.pad_id
     indexed_prompts: list[tuple[int, list[int]]] = []
     for idx, (raw_text, task_name) in enumerate(items):
         p_ids = tokenizer.build_prompt_ids(raw_text, task_name=task_name, enable_think=False)
@@ -133,7 +151,7 @@ def infer_batch(
         lens = [len(p) for _, p in chunk]
         max_len = max(lens)
         min_len = min(lens)
-        prompt_t = torch.full((len(chunk), max_len), PAD_ID, dtype=torch.long, device=device)
+        prompt_t = torch.full((len(chunk), max_len), pad_id, dtype=torch.long, device=device)
         for row_i, (_, p_ids) in enumerate(chunk):
             prompt_t[row_i, : len(p_ids)] = torch.tensor(p_ids, dtype=torch.long, device=device)
         lengths_t = torch.tensor(lens, dtype=torch.long, device=device)

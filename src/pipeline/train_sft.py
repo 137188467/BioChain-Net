@@ -13,9 +13,12 @@ import torch
 from torch.utils.data import DataLoader, Sampler
 import yaml
 
-from src.data.sft_dataset import Seq2JsonSFTDataset, check_blind_test_leakage, collate_sft_batch
+from src.data.sft_dataset import Seq2JsonSFTDataset, check_blind_test_leakage, make_collate_sft_batch
 from src.hardware.device_manager import DeviceManager
 from src.model.biochain_v2 import BioChainV2Config, BioChainV2Model
+from src.model.biochain_v4 import BioChainV4Config, BioChainV4Model
+from src.model.byte_tokenizer import ByteTokenizer
+from src.model.char_tokenizer import CharTokenizer
 
 
 class LengthBucketBatchSampler(Sampler[list[int]]):
@@ -86,7 +89,9 @@ def main() -> None:
 
     with Path(args.config).open("r", encoding="utf-8") as fh:
         raw_cfg = yaml.safe_load(fh)
-    cfg = BioChainV2Config.from_dict(raw_cfg["model"])
+    model_raw = raw_cfg["model"]
+    is_v4 = model_raw.get("tokenizer_mode") == "char_byte_fallback"
+    cfg = BioChainV4Config.from_dict(model_raw) if is_v4 else BioChainV2Config.from_dict(model_raw)
     train_cfg = raw_cfg["training"]
 
     batch_size = args.batch_size or int(train_cfg["batch_size"])
@@ -105,25 +110,30 @@ def main() -> None:
         raise RuntimeError(f"Blind-test leakage detected ({len(leaks)} overlaps)! First leak: {leaks[0]}")
 
     dm = DeviceManager()
-    model = BioChainV2Model(cfg, gradient_checkpointing=not args.no_grad_ckpt).to(dm.info.device)
+    model_cls = BioChainV4Model if is_v4 else BioChainV2Model
+    model = model_cls(cfg, gradient_checkpointing=not args.no_grad_ckpt).to(dm.info.device)
     payload = torch.load(args.pretrain_ckpt, map_location=dm.info.device, weights_only=False)
     model.load_verified_checkpoint(payload, strict=True)
 
-    dataset = Seq2JsonSFTDataset(args.train_jsonl, max_byte_len=cfg.max_byte_len)
+    tokenizer = CharTokenizer() if is_v4 else ByteTokenizer()
+    max_len = cfg.max_seq_len if is_v4 else cfg.max_byte_len
+    collate_fn = make_collate_sft_batch(tokenizer.pad_id)
+
+    dataset = Seq2JsonSFTDataset(args.train_jsonl, max_byte_len=max_len, tokenizer=tokenizer)
     seq_lengths = [len(ids) for ids, _ in dataset.examples]
     batch_sampler = LengthBucketBatchSampler(seq_lengths, batch_size=batch_size)
     loader = DataLoader(
         dataset,
         batch_sampler=batch_sampler,
-        collate_fn=collate_sft_batch,
+        collate_fn=collate_fn,
     )
     val_loader = None
     if args.val_jsonl and Path(args.val_jsonl).exists():
-        val_ds = Seq2JsonSFTDataset(args.val_jsonl, max_byte_len=cfg.max_byte_len)
+        val_ds = Seq2JsonSFTDataset(args.val_jsonl, max_byte_len=max_len, tokenizer=tokenizer)
         if len(val_ds) > 0:
             val_lengths = [len(ids) for ids, _ in val_ds.examples]
             val_sampler = LengthBucketBatchSampler(val_lengths, batch_size=batch_size, pool_factor=128)
-            val_loader = DataLoader(val_ds, batch_sampler=val_sampler, collate_fn=collate_sft_batch)
+            val_loader = DataLoader(val_ds, batch_sampler=val_sampler, collate_fn=collate_fn)
 
     optimizer = torch.optim.AdamW(
         model.parameters(),
