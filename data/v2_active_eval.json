@@ -1,6 +1,6 @@
 {
   "report_path": "data/v4_active_blind_eval.json",
   "checkpoint": "checkpoints/sft_v4_small.pt",
-  "ckpt_sha256": "af1034a84c19812bc8ed2d8e72f7a41de4af5aee8df94e69cf7ba03205ea87a0",
-  "created_at": 1797658007
+  "ckpt_sha256": "694f7693af04919e6cb2670b2ee13173f29031c92a43841ad5cb7d0c342faad5",
+  "created_at": 1797665326
 }
