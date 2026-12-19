@@ -1,0 +1,7 @@
+{
+  "base_rows": 121072,
+  "aug_contiguous_masked_phone": 3000,
+  "aug_rare_4b_cjk": 2000,
+  "total_rows": 126072,
+  "blind_test_leaks": 0
+}
