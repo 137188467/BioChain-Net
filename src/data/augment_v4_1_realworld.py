@@ -8,6 +8,7 @@ real-world stress test + blind_test v2_000262 + HMT English apostrophe probe:
   4. v41_collision_surname (  800 rows): Surnames that collide with geo/address tokens (区/省/市/路/庄/关/边/易/巴/买/冼/麦...).
   5. v41_fw_repeat_phone   (1,000 rows): Fullwidth consecutive & interleaved repeated-digit phones (fixes v2_000262).
   6. v41_en_apostrophe_hmt (  500 rows): HK/Macau English & Portuguese addresses with apostrophes (') and hyphens.
+  7. v41_colloquial_prefix (1,000 rows): Colloquial prefix/suffix noise before/after 'name phone addr' (never copy prefix/suffix as name).
 
 Idempotent: strips any prior `v41_*` rows before appending, enforces strict zero-leakage
 against both `blind_test.jsonl` and `eval_user_mainland_10k.jsonl`, and re-compresses
@@ -54,7 +55,19 @@ _COLLISION_SURNAMES = [
     "冼", "麦", "冉", "党", "滕", "佟", "曲", "焦", "郝", "魏",
 ]
 
-_TITLES = ["先生", "女士", "小姐", "工", "老师", "经理"]
+_TITLES = ["先生", "女士", "小姐", "工", "老师", "经理", "哥", "师傅"]
+
+_COLLOQUIAL_PREFIXES = [
+    "请帮忙寄到以下地址：", "帮我发这个地址：", "麻烦寄到这里：", "地址：",
+    "帮我发到：", "收货地址如下：", "发这个地址：", "寄这个地址就行：",
+    "快递发这里：", "新地址：", "改一下地址：", "麻烦发这个：",
+    "请发到这个地址：", "寄到这里谢谢：", "发货信息：", "收件信息：",
+]
+_COLLOQUIAL_SUFFIXES = [
+    "", "", " 麻烦核对一下谢谢", " 辛苦加急发出", " 帮我发顺丰",
+    " 收到回复一下", " 不要发错啦", " 尽快安排哈", " 谢谢老板",
+    " 麻烦今天发出", " 急用谢谢",
+]
 
 _ROADS = [
     "中山路", "建设路", "解放路", "人民大道", "科技园南路", "和平路", "新华路", "文化路",
@@ -520,6 +533,44 @@ def main() -> None:
         )
         if add_if_clean(row):
             p6_count += 1
+
+    # ------------------------------------------------------------------
+    # Pack 7: v41_colloquial_prefix (1,000 rows)
+    # ------------------------------------------------------------------
+    p7_count = 0
+    while p7_count < 1000:
+        prov, city, dist = rng.choice(triples)
+        st_list = streets_map.get((prov, city, dist), [])
+        street = rng.choice(st_list) if st_list and rng.random() < 0.70 else ""
+        detail = _rand_detail(rng)
+        name = _rand_name(rng)
+        raw_phone, norm_phone = _rand_mobile(rng)
+        prefix = rng.choice(_COLLOQUIAL_PREFIXES)
+        suffix = rng.choice(_COLLOQUIAL_SUFFIXES)
+        raw_addr = f"{prov}{'' if prov == city else city}{dist}{street}{detail}"
+        mode = rng.random()
+        if mode < 0.65:
+            # Core failure shape: prefix directly followed by Name Phone Address + suffix
+            raw_text = f"{prefix}{name} {raw_phone} {raw_addr}{suffix}"
+        elif mode < 0.85:
+            raw_text = f"{prefix}{raw_addr} {name} {raw_phone}{suffix}"
+        else:
+            raw_text = f"{prefix}{raw_phone} {name} {raw_addr}{suffix}"
+        row = _make_row(
+            raw_text,
+            {
+                "recipient_name": name,
+                "phone": norm_phone,
+                "province": prov,
+                "city": city,
+                "district": dist,
+                "street": street,
+                "detail_address": detail,
+            },
+            "v41_colloquial_prefix",
+        )
+        if add_if_clean(row):
+            p7_count += 1
 
     # Load existing train.jsonl (strip any previous v41_* rows for idempotency)
     base_rows: list[dict[str, Any]] = []
