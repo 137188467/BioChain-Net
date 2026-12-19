@@ -2,6 +2,10 @@
   "base_rows": 121072,
   "aug_contiguous_masked_phone": 3000,
   "aug_rare_4b_cjk": 2000,
-  "total_rows": 126072,
-  "blind_test_leaks": 0
+  "total_rows": 134572,
+  "blind_test_leaks": 0,
+  "cleaned_legacy_hk_city": 0,
+  "cleaned_legacy_mo_city": 259,
+  "aug_open_vocab_name_copy": 4000,
+  "train_gz_mb": 15.96
 }

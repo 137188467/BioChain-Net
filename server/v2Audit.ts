@@ -162,7 +162,8 @@ function computeArchHash(spec: V2ModelSpec, layerTypes: Array<"slow_gqa" | "delt
 }
 
 export function buildArchitectureReport(rootDir: string, tier: "v2_small" | "v2_base"): V2ArchitectureReport {
-  const filename = tier === "v2_base" ? "model_v2_base.yaml" : "model_v2_small.yaml";
+  const useV4 = tier === "v2_small" && fs.existsSync(path.join(rootDir, "configs", "model_v4_small.yaml")) && fs.existsSync(path.join(rootDir, "checkpoints", "sft_v4_small.pt"));
+  const filename = tier === "v2_base" ? "model_v2_base.yaml" : useV4 ? "model_v4_small.yaml" : "model_v2_small.yaml";
   const spec = loadModelSpec(rootDir, filename);
   const layerTypes: Array<"slow_gqa" | "delta_mem"> = [];
   for (let i = 0; i < spec.n_layers; i += 1) {
@@ -176,21 +177,23 @@ export function buildArchitectureReport(rootDir: string, tier: "v2_small" | "v2_
   const kvDim = spec.n_kv_heads * headDim;
   const r = spec.plastic_lora_rank;
 
-  // Exact analytical parameter count matching src/model/*.py
-  const patchEncoderParams =
-    spec.vocab_size * d + // byte_embedding
-    d * 3 + d * d + // local_conv (depthwise k=3 + pointwise)
-    d + // local_norm
-    d * spec.patch_size * d + // patch_proj
-    d; // patch_norm
+  // Exact analytical parameter count matching src/model/*.py (V4 uses weight-tied char embedding, no patch conv)
+  const patchEncoderParams = useV4
+    ? spec.vocab_size * d
+    : spec.vocab_size * d + // byte_embedding
+      d * 3 + d * d + // local_conv (depthwise k=3 + pointwise)
+      d + // local_norm
+      d * spec.patch_size * d + // patch_proj
+      d; // patch_norm
 
-  const byteDecoderParams =
-    d + // bos_patch
-    spec.patch_size * d + // pos_in_patch
-    2 * d * d + // fuse_proj
-    d * 3 + d * d + // refine_conv
-    d + // out_norm
-    d * spec.vocab_size; // lm_head
+  const byteDecoderParams = useV4
+    ? 0 // weight-tied lm_head shares token_embedding.weight
+    : d + // bos_patch
+      spec.patch_size * d + // pos_in_patch
+      2 * d * d + // fuse_proj
+      d * 3 + d * d + // refine_conv
+      d + // out_norm
+      d * spec.vocab_size; // lm_head
 
   const ffnParams = 3 * d * spec.ffn_hidden_dim;
   const slowAttnBase = d * d + d * kvDim + d * kvDim + d * d;
@@ -214,10 +217,10 @@ export function buildArchitectureReport(rootDir: string, tier: "v2_small" | "v2_
   const peakGb = Number((bf16WeightsGb + gradsAndOptGb + actCkptGb + 0.45).toFixed(2));
   const softLimitGb = 12.0;
 
-  const tierSuffix = tier === "v2_base" ? "v2_base" : "v2_small";
-  const checkpointCandidates = ["sft", "multitask", "consolidated"].map(
-    (stage) => `checkpoints/${stage}_${tierSuffix}.pt`
-  );
+  const tierSuffix = tier === "v2_base" ? "v2_base" : useV4 ? "v4_small" : "v2_small";
+  const checkpointCandidates = useV4
+    ? ["checkpoints/sft_v4_small.pt", "checkpoints/pretrain_v4_4k_small.pt"]
+    : ["sft", "multitask", "consolidated"].map((stage) => `checkpoints/${stage}_${tierSuffix}.pt`);
   const checkpointPath =
     checkpointCandidates.find((candidate) => fs.existsSync(path.join(rootDir, candidate))) || checkpointCandidates[0];
   const checkpointFullPath = path.join(rootDir, checkpointPath);
@@ -247,7 +250,7 @@ export function buildArchitectureReport(rootDir: string, tier: "v2_small" | "v2_
       plastic_ratio_pct: Number(((plasticTotal / total) * 100).toFixed(2)),
       breakdown: [
         {
-          module: "Byte Patch Encoder / Decoder (264 Vocab)",
+          module: useV4 ? `V4 Char Embedding / Tied LM Head (${spec.vocab_size} Vocab)` : "Byte Patch Encoder / Decoder (264 Vocab)",
           params: patchEncoderParams + byteDecoderParams + d,
           share_pct: Number((((patchEncoderParams + byteDecoderParams + d) / total) * 100).toFixed(1)),
         },
@@ -358,19 +361,22 @@ export function runComplianceAudit(rootDir: string): ComplianceAuditReport {
     });
   }
 
-  // Gate 3: Fixed 264 UTF-8 Byte Vocabulary & Zero OOV
+  // Gate 3: Static Frozen Vocabulary & Zero OOV (V4 4096 Char+ByteFallback / V2 264 Byte)
   const vocabViolations: Array<{ file: string; line: number; detail: string }> = [];
   const smallReport = buildArchitectureReport(rootDir, "v2_small");
   const baseReport = buildArchitectureReport(rootDir, "v2_base");
-  if (smallReport.spec.vocab_size !== 264) {
-    vocabViolations.push({ file: "configs/model_v2_small.yaml", line: 6, detail: `vocab_size 必须锁定为 264，当前为 ${smallReport.spec.vocab_size}` });
+  const isV4Active = smallReport.spec.tier === "v4_small";
+  const expectedSmallVocab = isV4Active ? 4096 : 264;
+  if (smallReport.spec.vocab_size !== expectedSmallVocab) {
+    vocabViolations.push({ file: smallReport.checkpoint.config_path, line: 6, detail: `vocab_size 必须锁定为 ${expectedSmallVocab}，当前为 ${smallReport.spec.vocab_size}` });
   }
   if (baseReport.spec.vocab_size !== 264) {
     vocabViolations.push({ file: "configs/model_v2_base.yaml", line: 6, detail: `vocab_size 必须锁定为 264，当前为 ${baseReport.spec.vocab_size}` });
   }
-  const tokPath = path.join(modelDir, "byte_tokenizer.py");
-  if (!fs.existsSync(tokPath) || !fs.readFileSync(tokPath, "utf-8").includes("VOCAB_SIZE = 264")) {
-    vocabViolations.push({ file: "src/model/byte_tokenizer.py", line: 1, detail: "未检测到 VOCAB_SIZE = 264 固定字节词表定义" });
+  const tokPath = path.join(modelDir, isV4Active ? "char_tokenizer.py" : "byte_tokenizer.py");
+  const expectedTokStr = isV4Active ? "VOCAB_SIZE = 4096" : "VOCAB_SIZE = 264";
+  if (!fs.existsSync(tokPath) || !fs.readFileSync(tokPath, "utf-8").includes(expectedTokStr)) {
+    vocabViolations.push({ file: `src/model/${isV4Active ? "char_tokenizer.py" : "byte_tokenizer.py"}`, line: 1, detail: `未检测到 ${expectedTokStr} 固定词表定义` });
   }
 
   // Gate 4: Architecture Hash Lock & Checkpoint Verification
@@ -443,12 +449,14 @@ export function runComplianceAudit(rootDir: string): ComplianceAuditReport {
     },
     {
       id: "fixed_byte_vocab",
-      title: "固定 264 UTF-8 字节词表（零 OOV / 永不扩容）",
+      title: isV4Active ? "固定 4096 字符级词表 + 256 字节兜底（零 OOV / 永不扩容）" : "固定 264 UTF-8 字节词表（零 OOV / 永不扩容）",
       category: "architecture",
       status: vocabViolations.length === 0 ? "pass" : "fail",
       summary:
         vocabViolations.length === 0
-          ? "V2-Small 与 V2-Base 及字节编解码器均严格锁定 264 固定词表"
+          ? isV4Active
+            ? "V4-Small 严格锁定 4096 静态冻结字符词表（含 256 Byte-Fallback 零 OOV），V2-Base 锁定 264 字节词表"
+            : "V2-Small 与 V2-Base 及字节编解码器均严格锁定 264 固定词表"
           : `检测到 ${vocabViolations.length} 处词表口径漂移`,
       scanned_files: 3,
       violations: vocabViolations,

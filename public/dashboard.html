@@ -6,7 +6,7 @@
   <title>BioChain-Net 收件人识别仪表盘</title>
   <meta name="description" content="BioChain-Net 类脑动态脉冲联想与中文快递收件人结构化提取网络可视化仪表盘及实时推理服务" />
   <meta property="og:title" content="BioChain-Net 收件人识别仪表盘" />
-  <meta property="og:description" content="BioChain-Net V2.0 端到端纯神经架构研发验证工作台：M1–M5 里程碑、静态合规门禁、字节级架构显存预算与 7 字段契约沙盒" />
+  <meta property="og:description" content="BioChain-Net V4.0 字符级端到端纯神经架构研发验证工作台：M1–M5 里程碑、静态合规门禁、4096 字符+Byte-Fallback 架构与 7 字段契约沙盒" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
@@ -57,7 +57,7 @@
         </div>
         <div class="min-w-0">
           <div class="font-display font-bold text-sm tracking-tight text-ink truncate">BioChain-Net</div>
-          <div class="font-mono text-[11px] text-muted truncate">V2.0 纯神经工作台</div>
+          <div class="font-mono text-[11px] text-muted truncate">V4.0 字符级工作台</div>
         </div>
       </div>
     </div>
@@ -90,9 +90,9 @@
       <button data-view="architecture" class="nav-btn flex items-center justify-between gap-2 px-3 py-2 rounded text-left text-[13px] font-medium whitespace-nowrap transition-colors">
         <span class="flex items-center gap-2.5">
           <span class="w-1.5 h-1.5 rounded-full bg-current opacity-80"></span>
-          <span>V2.0 网络与显存</span>
+          <span>V4.0 网络与显存</span>
         </span>
-        <span id="nav-a-state" class="font-mono text-[11px] text-muted tabular">264B</span>
+        <span id="nav-a-state" class="font-mono text-[11px] text-muted tabular">4096C</span>
       </button>
 
       <button data-view="sandbox" class="nav-btn flex items-center justify-between gap-2 px-3 py-2 rounded text-left text-[13px] font-medium whitespace-nowrap transition-colors">
@@ -147,7 +147,7 @@
 
       <div class="flex items-center gap-2.5 shrink-0">
         <div class="inline-flex border border-line rounded bg-canvas p-0.5 text-xs font-mono shrink-0" role="group" aria-label="模型档位切换">
-          <button id="tier-small-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V3-Small · 45M (主力)</button>
+          <button id="tier-small-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V4-Small · 44M (主力)</button>
           <button id="tier-base-btn" type="button" class="px-2.5 py-1 rounded whitespace-nowrap transition-colors">V2-Base · 125M</button>
         </div>
         <button id="btn-rescan-top" type="button" class="px-3 py-1.5 rounded bg-brand hover:bg-blue-700 text-white text-xs font-medium whitespace-nowrap shrink-0 transition-colors">
@@ -197,10 +197,10 @@
         <div class="bg-surface border border-line rounded overflow-hidden">
           <div class="px-5 py-3 border-b border-line flex items-center justify-between gap-4">
             <div>
-              <h2 class="font-display font-semibold text-sm text-ink">双档位权重参数与定位对比（当前主力：V3-Small）</h2>
-              <p class="text-xs text-muted mt-0.5">两套权重共享固定 264 UTF-8 字节词表与快慢双权重架构；V3-Small 升级为 UTF-8 边界感知变长 Patch</p>
+              <h2 class="font-display font-semibold text-sm text-ink">双档位权重参数与定位对比（当前主力：V4-Small）</h2>
+              <p class="text-xs text-muted mt-0.5">主力 V4-Small 升级为 4,096 静态冻结字符级词表（3,304 高频简繁字 + 8 字段控制符 + 256 Byte-Fallback 零 OOV），物理根治非法 UTF-8 与相位错位</p>
             </div>
-            <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-50 text-brand border border-blue-200 whitespace-nowrap">Primary: V3-Small (45M)</span>
+            <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-blue-50 text-brand border border-blue-200 whitespace-nowrap">Primary: V4-Small (44M)</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left">
@@ -216,12 +216,12 @@
               </thead>
               <tbody class="divide-y divide-line">
                 <tr class="bg-blue-50/40">
-                  <td class="px-4 py-2.5 font-mono font-semibold text-brand">V3-Small (主力 · 边界对齐)</td>
-                  <td class="px-4 py-2.5 font-mono tabular">~45M</td>
+                  <td class="px-4 py-2.5 font-mono font-semibold text-brand">V4-Small (主力 · 4096 字符级)</td>
+                  <td class="px-4 py-2.5 font-mono tabular">~44M</td>
                   <td class="px-4 py-2.5 font-mono tabular">12 层 (8 + 4)</td>
-                  <td class="px-4 py-2.5 font-mono tabular">d=512 · FFN=1408 · 汉字3B+ASCII 4B</td>
-                  <td class="px-4 py-2.5 font-mono tabular">37.8 MB</td>
-                  <td class="px-4 py-2.5 text-slate-700">生产主力模型；彻底隔离汉字与 ASCII 零错位，全枚举港澳台+防数字幻觉</td>
+                  <td class="px-4 py-2.5 font-mono tabular">d=512 · FFN=1408 · 4096C+ByteFallback</td>
+                  <td class="px-4 py-2.5 font-mono tabular">37.1 MB</td>
+                  <td class="px-4 py-2.5 text-slate-700">生产主力模型；1 汉字 = 1 元素 + 256 字节零 OOV 兜底，单线程 CPU ~0.4s，台港澳英葡文与 4B 生僻字全覆盖</td>
                 </tr>
                 <tr>
                   <td class="px-4 py-2.5 font-mono font-semibold text-ink">V2-Base (高容对照)</td>
@@ -602,16 +602,18 @@
         <div class="bg-surface border border-line rounded overflow-hidden">
           <div class="px-5 py-3.5 border-b border-line flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <h2 class="font-display font-semibold text-sm text-ink">本地评测样本探查（当前权重 V2 盲测与字段对照）</h2>
+              <h2 class="font-display font-semibold text-sm text-ink">本地评测样本探查（当前权重 V4 盲测与字段对照）</h2>
               <p id="eval-subtitle" class="text-xs text-muted mt-0.5">加载中...</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <span id="eval-count-bar" class="font-mono text-[11px] px-2.5 py-1 rounded bg-canvas border border-line text-slate-600 tabular">统计中...</span>
               <input id="eval-search" type="search" placeholder="检索原文 / 姓名 / 手机号..." class="px-3 py-1.5 rounded border border-line bg-canvas text-xs text-ink focus:outline-none focus:border-brand focus:bg-surface w-52" />
               <select id="eval-filter-status" class="px-2.5 py-1.5 rounded border border-line bg-canvas text-xs text-ink focus:outline-none focus:border-brand">
                 <option value="all">全部样本</option>
                 <option value="pass">整句全对</option>
                 <option value="fail">存在差异</option>
               </select>
+              <button id="eval-show-all-btn" type="button" class="hidden px-2.5 py-1.5 rounded border border-line bg-canvas hover:bg-surface text-xs text-brand font-medium">显示全部</button>
             </div>
           </div>
 
@@ -1074,7 +1076,7 @@
       if (manifest) {
         banner.innerHTML = `
           <div>
-            <div class="text-xs font-semibold text-ink">V2.0 严格三划分与盲测防泄露锁已生效</div>
+            <div class="text-xs font-semibold text-ink">V4.0 严格三划分与盲测防泄露锁已生效</div>
             <div class="font-mono text-xs text-muted mt-1 tabular">
               train=${manifest.counts.train} · val=${manifest.counts.val} · blind_test=${manifest.counts.blind_test} · leaks=${manifest.train_blind_leaks}
             </div>
@@ -1108,7 +1110,7 @@
         const currentHash = String(binding.current_checkpoint_sha256 || '').slice(0, 12);
         if (binding.status === 'current') {
           document.getElementById('nav-e-state').textContent = `${total}条`;
-          document.getElementById('eval-subtitle').textContent = `当前权重 ${currentHash}… · ${total} 条 V2 盲测样本（字段 ${fieldAcc}% · 整句 ${exactAcc}%）`;
+          document.getElementById('eval-subtitle').textContent = `当前权重 ${currentHash}… · ${total} 条 V4 盲测样本（字段 ${fieldAcc}% · 整句 ${exactAcc}%）`;
         } else {
           document.getElementById('nav-e-state').textContent = '待评测';
           document.getElementById('eval-subtitle').textContent = `当前权重 ${currentHash || '未知'}… · 报告过期或尚未生成，待重新评测（不再显示旧 V1 结果）`;
@@ -1120,11 +1122,16 @@
       }
     }
 
+    let evalShowAll = false;
+
     function renderEvalTable() {
       if (!state.evalData) return;
+      const allRows = state.evalData.results || [];
+      const passCount = allRows.filter((s) => Boolean(s.exact)).length;
+      const failCount = allRows.length - passCount;
       const q = (document.getElementById('eval-search').value || '').trim().toLowerCase();
       const filterStatus = document.getElementById('eval-filter-status').value;
-      const rows = (state.evalData.results || []).filter((s) => {
+      const rows = allRows.filter((s) => {
         const passed = Boolean(s.exact);
         if (filterStatus === 'pass' && !passed) return false;
         if (filterStatus === 'fail' && passed) return false;
@@ -1133,27 +1140,48 @@
         return hay.includes(q);
       });
 
+      const limit = (evalShowAll || filterStatus === 'fail' || rows.length <= 200) ? rows.length : 120;
+      const shownRows = rows.slice(0, limit);
+      const countBar = document.getElementById('eval-count-bar');
+      if (countBar) {
+        countBar.textContent = `总计 ${allRows.length} · 全对 ${passCount} · 差异 ${failCount} · 当前显示 ${shownRows.length}/${rows.length}`;
+      }
+      const showAllBtn = document.getElementById('eval-show-all-btn');
+      if (showAllBtn) {
+        if (shownRows.length < rows.length) {
+          showAllBtn.classList.remove('hidden');
+          showAllBtn.textContent = `显示全部 (${rows.length})`;
+          showAllBtn.onclick = () => { evalShowAll = true; renderEvalTable(); };
+        } else {
+          showAllBtn.classList.add('hidden');
+        }
+      }
+
       const tbody = document.getElementById('eval-table-body');
       if (!rows.length) {
         const message = state.evalData.binding?.status === 'current'
           ? '当前筛选条件下没有匹配的样本'
-          : '当前权重尚无哈希匹配的逐样本 V2 报告，请先运行带 --set-active 的评测';
+          : '当前权重尚无哈希匹配的逐样本 V4 报告，请先运行带 --set-active 的评测';
         tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-muted">${message}</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = rows
-        .slice(0, 80)
+      tbody.innerHTML = shownRows
         .map((s, idx) => {
           const p = s.pred || {};
+          const g = s.gold || {};
           const okMap = s.ok || {};
           const region = [p.province, p.city, p.district, p.street].filter(Boolean).join(' / ');
           const total = Object.keys(okMap).length || 7;
           const hits = Object.values(okMap).filter(Boolean).length;
-          return `<tr class="hover:bg-canvas/70 h-10">
+          const diffDetail = Object.entries(okMap)
+            .filter(([, ok]) => !ok)
+            .map(([k]) => `${k}: 预测「${p[k] || ''}」≠ 金标「${g[k] || ''}」`)
+            .join('；');
+          return `<tr class="hover:bg-canvas/70 h-10" title="${escapeHtml(diffDetail)}">
             <td class="py-2 px-4 font-mono text-muted tabular">${idx + 1}</td>
-            <td class="py-2 px-4">${s.exact ? statusDotHtml('pass') : statusDotHtml('warn')}</td>
-            <td class="py-2 px-4 text-ink max-w-md truncate" title="${escapeHtml(s.text)}">${escapeHtml(s.text)}</td>
+            <td class="py-2 px-4">${s.exact ? '<span class="inline-flex items-center gap-1.5 text-pass font-medium"><span class="w-1.5 h-1.5 rounded-full bg-pass"></span>整句全对</span>' : '<span class="inline-flex items-center gap-1.5 text-warn font-medium"><span class="w-1.5 h-1.5 rounded-full bg-warn"></span>存在差异</span>'}</td>
+            <td class="py-2 px-4 text-ink max-w-md truncate" title="${escapeHtml(s.text)}">${escapeHtml(s.text)}${diffDetail ? `<div class="text-[11px] text-warn truncate mt-0.5">${escapeHtml(diffDetail)}</div>` : ''}</td>
             <td class="py-2 px-4 text-ink">${escapeHtml(p.recipient_name || '')}</td>
             <td class="py-2 px-4 font-mono tabular text-ink">${escapeHtml(p.phone || '')}</td>
             <td class="py-2 px-4 text-slate-600 truncate max-w-[200px]" title="${escapeHtml(region)}">${escapeHtml(region || '—')}</td>
