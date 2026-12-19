@@ -1,0 +1,37 @@
+{
+  "git_commit": "ca35dc6",
+  "arch_hash": "bd77bc232d33690cdde4a362298215cd7d4784acdd314091ab89ec3832ee7ec4",
+  "ckpt_sha256": "694f7693af04919e6cb2670b2ee13173f29031c92a43841ad5cb7d0c342faad5",
+  "samples": 900,
+  "json_parse_rate": 1.0,
+  "field_accuracy": 0.9738,
+  "exact_match": 0.8178,
+  "per_field_accuracy": {
+    "recipient_name": 0.9989,
+    "phone": 1.0,
+    "province": 1.0,
+    "city": 0.8178,
+    "district": 1.0,
+    "street": 1.0,
+    "detail_address": 1.0
+  },
+  "mask_fidelity": 1.0,
+  "masked_field_accuracy": 1.0,
+  "masked_samples": 300,
+  "complex_phone_accuracy": 1.0,
+  "complex_phone_samples": 302,
+  "mean_latency_ms": 23.49,
+  "buckets": {
+    "hk_macau_tw_local_aug": {
+      "samples": 600,
+      "field_accuracy": 0.9607,
+      "exact_match": 0.7267
+    },
+    "masked_room_suffix_aug": {
+      "samples": 300,
+      "field_accuracy": 1.0,
+      "exact_match": 1.0
+    }
+  },
+  "blind_test_sha256": "e3da01ffd46e8e500f7cb863bc376aef9bf42ec8c45fcd22d3155eb687569767"
+}
