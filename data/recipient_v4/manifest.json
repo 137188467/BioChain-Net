@@ -2,7 +2,7 @@
   "base_rows": 121072,
   "aug_contiguous_masked_phone": 3000,
   "aug_rare_4b_cjk": 2000,
-  "total_rows": 150372,
+  "total_rows": 195107,
   "blind_test_leaks": 0,
   "cleaned_legacy_hk_city": 0,
   "cleaned_legacy_mo_city": 259,
@@ -15,5 +15,24 @@
     "v42_mo_admin_omission": 800,
     "v42_mainland_admin_omission": 3000
   },
-  "v42_ortho_skipped": 0
+  "v42_ortho_skipped": 0,
+  "v43_clean_stats": {
+    "ml_legal_kept": 46493,
+    "hmt_moved_to_detail": 1591,
+    "ml_nonlegal_moved_to_detail": 4020,
+    "hmt_cleared_noise": 1,
+    "ml_nonlegal_cleared": 4
+  },
+  "v43_new_total": 44735,
+  "v43_breakdown": {
+    "v43_all_legal_streets": 38735,
+    "v43_ml_bizarea_to_detail": 2500,
+    "v43_ml_farm_cun_li_to_detail": 1200,
+    "v43_hk_subarea_to_detail": 800,
+    "v43_mo_area_to_detail": 500,
+    "v43_tw_li_cun_biz_to_detail": 1000
+  },
+  "v43_replay_ratio": 0.7707,
+  "v43_blind_leaks": 0,
+  "v43_user_eval_leaks": 0
 }

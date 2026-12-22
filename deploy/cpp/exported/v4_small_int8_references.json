@@ -35,7 +35,7 @@
       "json_valid": true,
       "think_trace": "",
       "thinking_mode": "fast_direct",
-      "confidence": 0.9999,
+      "confidence": 1.0,
       "arch_hash": "bd77bc232d33690cdde4a362298215cd7d4784acdd314091ab89ec3832ee7ec4"
     }
   }
